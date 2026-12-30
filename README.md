@@ -1,6 +1,6 @@
-# Pase
+# Project Mise
 
-App Android de Jota para la cocina: tareas por turno con quién y a qué hora, conteo de porciones con mínimos que crea tareas de producción solas, aviso de faltantes en pleno servicio y pase de turno listo para WhatsApp. La guía es Chispa.
+Project Mise (antes Pase): app Android de Jota para la cocina: tareas por turno con quién y a qué hora, conteo de porciones con mínimos que crea tareas de producción solas, aviso de faltantes en pleno servicio y pase de turno listo para WhatsApp. La guía es Chispa.
 
 - `app/src/main/assets/www/`: las pantallas (HTML, CSS y JS). Abrir `index.html` en el navegador muestra la app con datos de ejemplo.
 - `app/src/main/java/com/jota/pase/`: el armazón Android (WebView, guardado, compartir y actualizaciones).

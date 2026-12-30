@@ -31,12 +31,15 @@ public class MainActivity extends Activity {
 
     WebView web;
     static final int REQ_FOTO = 51;
+    volatile String irA = "";
+    private WebView impresion;
     private android.webkit.ValueCallback<Uri[]> elegir;
     private volatile boolean webOk = false;
 
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        leerIr(getIntent());
         Window w = getWindow();
         w.setStatusBarColor(BG);
         w.setNavigationBarColor(BG);
@@ -103,6 +106,55 @@ public class MainActivity extends Activity {
         });
         web.addJavascriptInterface(new Bridge(this), "PaseNativo");
         loadApp();
+        Avisos.programar(this);
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        setIntent(i);
+        leerIr(i);
+        js("window.__onResume && window.__onResume()");
+    }
+
+    /** Un aviso puede pedir abrir una pantalla (el pase, el conteo o las temperaturas). */
+    private void leerIr(Intent i) {
+        String t = i == null ? null : i.getStringExtra("ir");
+        if (t != null && t.matches("turno|conteo|pase|mas|mod:[a-z]+")) irA = t;
+    }
+
+    boolean puedeAvisar() {
+        if (Build.VERSION.SDK_INT < 33) return true;
+        return checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
+    void pedirAvisos() {
+        main.post(() -> { if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 9); });
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(req, perms, res);
+        js("window.__onPermiso && window.__onPermiso(" + puedeAvisar() + ")");
+    }
+
+    /** Imprimir o guardar en PDF una planilla o un reporte. */
+    void imprimir(String html, String nombre) {
+        main.post(() -> {
+            WebView w = new WebView(this);
+            w.getSettings().setJavaScriptEnabled(false);
+            w.setWebViewClient(new WebViewClient() {
+                @Override
+                public void onPageFinished(WebView v, String url) {
+                    android.print.PrintManager pm = (android.print.PrintManager) getSystemService(PRINT_SERVICE);
+                    android.print.PrintAttributes at = new android.print.PrintAttributes.Builder()
+                            .setMediaSize(android.print.PrintAttributes.MediaSize.ISO_A4.asLandscape()).build();
+                    if (pm != null) pm.print(nombre, v.createPrintDocumentAdapter(nombre), at);
+                }
+            });
+            impresion = w; // que no se pierda mientras se imprime
+            w.loadDataWithBaseURL(null, html, "text/html", "utf-8", null);
+        });
     }
 
     void loadApp() {
@@ -163,7 +215,7 @@ public class MainActivity extends Activity {
         new Thread(() -> {
             org.json.JSONObject r = Updater.check(this);
             if ("pantallas".equals(r.optString("estado"))) {
-                toast("Pase se actualizó");
+                toast("Project Mise se actualizó");
                 loadApp();
             }
             js("window.__onUpdate && window.__onUpdate(" + org.json.JSONObject.quote(r.toString()) + ")");
@@ -172,7 +224,7 @@ public class MainActivity extends Activity {
 
     void installUpdate() {
         if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
-            toast("Permite que Pase instale sus actualizaciones y vuelve a tocar Instalar");
+            toast("Permite que Project Mise instale sus actualizaciones y vuelve a tocar Instalar");
             main.post(() -> {
                 try {
                     startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));

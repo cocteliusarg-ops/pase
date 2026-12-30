@@ -1,4 +1,4 @@
-/* Pase · tu cocina en orden. Pantallas de la app (HTML + JS, sin dependencias). */
+/* Project Mise · tu cocina en orden. Pantallas de la app (HTML + JS, sin dependencias). */
 (() => {
   "use strict";
   const A = window.PaseNativo || {};
@@ -131,12 +131,12 @@
 
   const GUIA = {
     inicio: [
-      { t: "¡Hola! Soy Chispa", p: "Te ayudo a que la cocina no dependa de la memoria de nadie. En un minuto te muestro cómo funciona Pase." },
+      { t: "¡Hola! Soy Chispa", p: "Te ayudo a que la cocina no dependa de la memoria de nadie. En un minuto te muestro cómo funciona Project Mise." },
       { t: "Primero, quién eres", p: "Arriba eliges tu nombre y tu turno. Cada tarea que marques queda con tu nombre y la hora, así se sabe quién hizo qué.", b: "Elegir mi nombre", act: "quien" },
       { t: "Tu turno, en una lista", p: "En Turno ves las tareas de apertura, servicio y cierre. Las doradas las creo yo: salen del conteo cuando algo queda bajo el mínimo." },
       { t: "Cuenta y yo me encargo", p: "En Conteo pones cuántas porciones quedan. Si la bolognesa baja del mínimo, aparece sola la tarea de producirla." },
       { t: "¿Se acabó algo? Botón rojo", p: "En pleno servicio, toca Falta y avisa en dos toques. Todos lo ven arriba de su turno hasta que alguien lo repone." },
-      { t: "El pase se arma solo", p: "Al cerrar, Pase junta lo hecho, lo pendiente y los faltantes. Le sumas una nota y lo mandas por WhatsApp." },
+      { t: "El pase se arma solo", p: "Al cerrar, la pestaña Pase junta lo hecho, lo pendiente y los faltantes. Le sumas una nota y lo mandas por WhatsApp." },
     ],
     turno: [
       { t: "Marca y listo", p: "Toca una tarea para marcarla hecha con tu nombre y la hora. Si te equivocaste, tócala otra vez." },
@@ -150,7 +150,7 @@
     ],
     pase: [
       { t: "Sin olvidarse de nada", p: "Esta hoja se arma sola con todo el turno. Tú solo escribes lo que el otro turno tiene que saber." },
-      { t: "Mándalo por WhatsApp", p: "Con Enviar se abre WhatsApp con el pase listo. Al guardarlo, lo ve el turno que entra apenas abre Pase." },
+      { t: "Mándalo por WhatsApp", p: "Con Enviar se abre WhatsApp con el pase listo. Al guardarlo, lo ve el turno que entra apenas abre la app." },
     ],
     mas: [
       { t: "Ocho módulos más", p: "Pedidos, vencimientos, temperaturas, aceite, mermas, procesos, limpieza y recetas. Lo importante de cada uno aparece solo en Turno." },
@@ -290,6 +290,7 @@
         <button data-act="mas" data-id="${p.id}" aria-label="Uno más">+</button></div></div>`;
     }).join("")}</div>`;
     h += `<button class="mas-tarea" data-act="nuevo-prod">+ Agregar un producto</button>`;
+    h += `<button class="mas-tarea" data-act="ajuste" data-k="planilla">Planilla semanal para imprimir</button>`;
     if (cambios) h += `<div class="guardar-conteo"><button class="btn oro ancho" data-act="guardar-conteo">Guardar conteo · ${cambios} ${cambios === 1 ? "cambio" : "cambios"}</button></div>`;
     return h;
   }
@@ -342,19 +343,23 @@
 
   // ---------------- pantalla: Más ----------------
   function vistaMas() {
-    let h = cabeza("Más", "Pase · tu cocina en orden", "mas");
-    h += `<div class="sec"><h2>Módulos</h2><span>${Object.keys(M.MODS).length}</span></div><div class="modulos">${Object.entries(M.MODS).map(([k, m]) => `
+    let h = cabeza("Más", "Project Mise · tu cocina en orden", "mas");
+    h += `<div class="pad" style="margin-top:12px"><img src="img/logo.webp" alt="Project Mise" style="width:100%;max-width:240px;display:block;margin:0 auto;border-radius:22px"></div>`;
+    h += `<div class="sec"><h2>Módulos</h2><span>${Object.values(M.MODS).filter((m) => !m.oculto).length}</span></div><div class="modulos">${Object.entries(M.MODS).filter(([, m]) => !m.oculto).map(([k, m]) => `
       <button class="modulo" style="--c:${m.c}" data-act="abrir-mod" data-k="${k}"><span class="ico"><svg viewBox="0 0 24 24">${m.i}</svg></span><b>${m.n}</b><small>${esc(m.resumen())}</small></button>`).join("")}</div>`;
     h += `<div class="sec"><h2>Tu cocina</h2></div><div class="lista">
       ${filaAjuste("equipo", "Equipo y rangos", `${D.equipo.length} personas · administrador, encargados y equipo`)}
       ${puede("admin") ? filaAjuste("pin", "PIN del administrador", D.pin ? "Activo: se pide al elegir tu nombre" : "Sin PIN todavía") : ""}
+      ${puede("admin") ? filaAjuste("reporte", "Reporte del mes", "Faltantes, mermas, tareas cumplidas y quién cargó qué") : ""}
+      ${filaAjuste("avisos", "Avisos en el teléfono", D.avisos.filter((a) => a.on).length ? `${D.avisos.filter((a) => a.on).length} avisos activos` : "Apagados")}
+      ${filaAjuste("planilla", "Planilla semanal para imprimir", "El conteo en papel, de lunes a domingo, por partida")}
       ${filaAjuste("productos", "Productos y mínimos", `${D.productos.length} producciones propias`)}
       ${filaAjuste("fijas", "Tareas fijas", `${D.fijas.length} tareas de apertura, servicio y cierre`)}
       ${filaAjuste("nombre", "Tu nombre en la app", `Hola, ${D.nombre}`)}
       ${filaAjuste("tour", "Ver la guía de Chispa", "El recorrido del principio")}
-      ${A.checkUpdate ? (st.apkNueva ? filaAjuste("instalar", `Instalar la versión ${st.apkNueva}`, "Se instala encima, sin perder tus datos") : filaAjuste("actualizar", "Buscar actualizaciones", "Pase se actualiza sola desde GitHub")) : ""}
+      ${A.checkUpdate ? (st.apkNueva ? filaAjuste("instalar", `Instalar la versión ${st.apkNueva}`, "Se instala encima, sin perder tus datos") : filaAjuste("actualizar", "Buscar actualizaciones", "La app se actualiza sola desde GitHub")) : ""}
       ${D.ejemplo ? filaAjuste("vaciar", "Empezar con mi cocina", "Borra los datos de ejemplo y deja tus listas vacías") : filaAjuste("respaldo", "Respaldo", "Copia todos tus datos como texto")}
-    </div><p class="marca">Pase ${A.version ? esc(A.version()) : "0.1"} · Creada y desarrollada por Joao Ferreira</p>`;
+    </div><p class="marca">Project Mise ${A.version ? esc(A.version()) : "0.1"} · Creada y desarrollada por Joao Ferreira</p>`;
     return h;
   }
   function vistaMod() {
@@ -428,7 +433,7 @@
 
   function hojaQuien() {
     const lista = D.equipo.slice().sort((a, b) => (a.turno === st.turno ? -1 : 0) - (b.turno === st.turno ? -1 : 0));
-    abrirHoja(`<h2>¿Quién está usando Pase?</h2><p class="bajada">Lo que marques queda con este nombre y la hora.</p>
+    abrirHoja(`<h2>¿Quién está usando la app?</h2><p class="bajada">Lo que marques queda con este nombre y la hora.</p>
       <div class="opciones">${lista.map((e) => `<button class="chip${e.n === D.quien ? " on" : ""}" data-q="${esc(e.n)}">${esc(e.n)}<small style="opacity:.6;font-family:Mono;font-size:11px">${e.turno === "ambos" ? "" : e.turno}</small></button>`).join("")}</div>`, (s) => {
       $$("[data-q]", s).forEach((b) => b.onclick = () => {
         const e = D.equipo.find((x) => x.n === b.dataset.q);
@@ -548,7 +553,7 @@
     if (D.pases.length > 400) D.pases = D.pases.slice(-400);
     const fija = D.fijas.find((t) => t.pase && (t.turno === "ambos" || t.turno === st.turno));
     if (fija) dia(k).hechas[fija.id] = { quien: D.quien, ts: Date.now(), turno: st.turno };
-    st.nota = null; guardar(); refrescar(); toast("Pase guardado. El turno que entra lo ve al abrir Pase.");
+    st.nota = null; guardar(); refrescar(); toast("Pase guardado. El turno que entra lo ve al abrir la app.");
   }
 
   function compartir(texto) {
@@ -556,7 +561,7 @@
     window.open("https://wa.me/?text=" + encodeURIComponent(texto), "_blank");
   }
   function copiar(texto) {
-    const ok = () => toast("Pase copiado");
+    const ok = () => toast("Copiado");
     if (A.copy) { A.copy(texto); ok(); return; }
     if (navigator.clipboard) navigator.clipboard.writeText(texto).then(ok, () => toast("No pude copiar"));
     else toast("No pude copiar");
@@ -624,7 +629,7 @@
 
   function vaciar() {
     const nombre = D.nombre;
-    D = { v: 1, ejemplo: false, nombre, quien: nombre, equipo: [{ id: "jota", n: nombre, turno: "ambos", admin: true, rol: "admin" }], productos: [], pin: D.pin,
+    D = { v: 1, ejemplo: false, nombre, quien: nombre, equipo: [{ id: "jota", n: nombre, turno: "ambos", admin: true, rol: "admin" }], productos: [], pin: D.pin, avisos: D.avisos,
       fijas: ejemplo().fijas, dias: {}, pases: [], faltantes: [], conteos: [], guia: 1 };
     M.asegurar(D); guardar(); render(); toast("Listo. Empieza cargando tus productos en Conteo.");
   }
@@ -675,6 +680,9 @@
         if (["equipo", "fijas", "nombre", "vaciar", "pin", "productos"].includes(k) && !soloAdmin()) break;
         if (k === "equipo") hojaEquipo();
         else if (k === "pin") hojaPin();
+        else if (k === "reporte") abrirMod("reporte");
+        else if (k === "avisos") hojaAvisos();
+        else if (k === "planilla") hojaPlanilla();
         else if (k === "productos") ir("conteo");
         else if (k === "fijas") hojaFijas();
         else if (k === "nombre") hojaNombre();
@@ -713,12 +721,105 @@
   }
   function abrirMod(k) { if (!M.MODS[k]) return; cerrarGuia(); cerrarHoja(); st.tab = "mod"; st.mod = k; render(); $("#screen").scrollTop = 0; }
 
+  function irA(t) { cerrarGuia(); cerrarHoja(); st.turno = turnoDe(Date.now()); if (t.startsWith("mod:")) abrirMod(t.slice(4)); else ir(t); }
+
+  // ---------------- avisos en el teléfono ----------------
+  function avisosPorDefecto() {
+    if (D.avisos) return;
+    D.avisos = [
+      { id: uid(), hora: "11:00", tipo: "temp", t: "Temperaturas del turno mañana", b: "Anota cámaras, heladeras y freezer.", on: true },
+      { id: uid(), hora: "15:30", tipo: "pase", t: "Deja el pase antes de irte", b: "El turno noche lo lee apenas entra.", on: true },
+      { id: uid(), hora: "20:00", tipo: "temp", t: "Temperaturas del turno noche", b: "Anota cámaras, heladeras y freezer.", on: true },
+      { id: uid(), hora: "23:30", tipo: "conteo", t: "Conteo de cierre", b: "Cuenta las porciones de cada producción antes de cerrar.", on: true },
+      { id: uid(), hora: "23:50", tipo: "pase", t: "Deja el pase de turno", b: "Lo hecho, lo pendiente y los faltantes, para la mañana.", on: true },
+    ];
+  }
+  const TIPOS = [{ id: "temp", n: "Temperaturas" }, { id: "conteo", n: "Conteo" }, { id: "pase", n: "Pase de turno" }, { id: "libre", n: "Otro" }];
+  function hojaAvisos() {
+    st.avisosAbierto = true;
+    const nativo = !!A.setAvisos, permiso = A.canNotify ? A.canNotify() : true;
+    const lista = () => D.avisos.slice().sort((a, b) => a.hora.localeCompare(b.hora)).map((a) => `<div class="ajuste"><input type="time" class="campo" style="width:118px;padding:8px 10px;font-family:Mono" data-h="${a.id}" value="${esc(a.hora)}">
+      <span class="tx"><b>${esc(a.t)}</b><small>${esc((TIPOS.find((x) => x.id === a.tipo) || TIPOS[3]).n)}${a.tipo === "libre" ? "" : " · no avisa si ya está hecho"}</small></span>
+      <button class="chip${a.on ? " on" : ""}" style="height:34px" data-on="${a.id}">${a.on ? "Activo" : "Apagado"}</button></div>`).join("");
+    abrirHoja(`<h2>Avisos en el teléfono</h2><p class="bajada">Project Mise te avisa a la hora que elijas. Si las temperaturas, el conteo o el pase ya están hechos, no molesta.</p>
+      ${nativo ? (permiso ? "" : `<button class="btn oro ancho" style="margin-bottom:12px" data-x="permiso">Permitir que la app me avise</button>`) : `<p class="aviso-demo" style="margin:0 0 12px">Los avisos llegan en la app instalada en el teléfono. Aquí solo los configuras.</p>`}
+      <div class="lista" style="margin:0" id="al">${lista()}</div>
+      <label class="lbl">Nuevo aviso</label><input class="campo" id="an" placeholder="Ej.: Revisar la mise en place">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px"><input type="time" class="campo" id="ah" value="18:00" style="font-family:Mono"><button class="btn" data-x="add">Agregar</button></div>
+      <div class="botones">${nativo ? `<button class="btn" data-x="probar">Probar un aviso</button>` : ""}<button class="btn oro${nativo ? "" : " ancho2"}" data-x="ok">Listo</button></div>`, (s) => {
+      const guardarAv = () => { guardar(); if (A.setAvisos) A.setAvisos(JSON.stringify(D.avisos)); };
+      const enlazar = () => {
+        $$("[data-on]", s).forEach((b) => b.onclick = () => { const a = D.avisos.find((x) => x.id === b.dataset.on); a.on = !a.on; guardarAv(); $("#al", s).innerHTML = lista(); enlazar(); });
+        $$("[data-h]", s).forEach((i) => i.onchange = () => { const a = D.avisos.find((x) => x.id === i.dataset.h); if (/^\d\d:\d\d$/.test(i.value)) { a.hora = i.value; guardarAv(); } });
+      };
+      enlazar();
+      $('[data-x="add"]', s).onclick = () => { const n = $("#an", s).value.trim(), h = $("#ah", s).value; if (!n || !/^\d\d:\d\d$/.test(h)) { toast("Pon el texto y la hora"); return; } D.avisos.push({ id: uid(), hora: h, tipo: "libre", t: n, b: "Toca para abrir Project Mise.", on: true }); guardarAv(); $("#an", s).value = ""; $("#al", s).innerHTML = lista(); enlazar(); };
+      const pe = $('[data-x="permiso"]', s); if (pe) pe.onclick = () => A.askNotify();
+      const pr = $('[data-x="probar"]', s); if (pr) pr.onclick = () => { if (A.canNotify && !A.canNotify()) { A.askNotify(); return; } A.probarAviso(JSON.stringify({ t: "Así se ve un aviso de Project Mise", b: "Tócalo y se abre la app." })); };
+      $('[data-x="ok"]', s).onclick = () => { st.avisosAbierto = false; cerrarHoja(); refrescar(); };
+    });
+  }
+
+  // ---------------- planilla semanal ----------------
+  function lunesDe(off) { const d = new Date(Date.now() - CORTE * 3600e3); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + off * 7); return d; }
+  function planillaHTML(off, partes) {
+    const lun = lunesDe(off), dias = [...Array(7)].map((_, i) => { const d = new Date(lun); d.setDate(lun.getDate() + i); return d; });
+    const DC = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+    const rango = `${pad(dias[0].getDate())}/${pad(dias[0].getMonth() + 1)} al ${pad(dias[6].getDate())}/${pad(dias[6].getMonth() + 1)}/${dias[6].getFullYear()}`;
+    const hojas = PARTIDAS.filter((p) => p.id !== "general" && partes.includes(p.id)).map((p) => {
+      const prods = D.productos.filter((x) => x.partida === p.id);
+      if (!prods.length) return "";
+      return `<section><header><div><h1>Conteo semanal · ${esc(p.n)}</h1><p>Semana del ${rango} · ${esc(D.nombre)}</p></div><div class="marca">PROJECT MISE</div></header>
+        <table><thead><tr><th rowspan="2" class="prod">Producto</th><th rowspan="2" class="min">Mín.</th>${dias.map((d) => `<th colspan="4" class="dia">${DC[d.getDay()]} ${pad(d.getDate())}/${pad(d.getMonth() + 1)}</th>`).join("")}</tr>
+        <tr>${dias.map(() => `<th>Abre</th><th>±</th><th>Cierra</th><th>✓/✗</th>`).join("")}</tr></thead>
+        <tbody>${prods.map((x) => `<tr><td class="prod">${esc(x.n)}</td><td class="min">${x.min} ${esc(x.u)}</td>${dias.map(() => `<td></td><td class="pm"></td><td></td><td class="ok"></td>`).join("")}</tr>`).join("")}
+        ${[1, 2].map(() => `<tr><td class="prod">&nbsp;</td><td></td>${dias.map(() => `<td></td><td class="pm"></td><td></td><td class="ok"></td>`).join("")}</tr>`).join("")}
+        <tr class="firma"><td class="prod">Contó (cierre)</td><td></td>${dias.map(() => `<td colspan="4"></td>`).join("")}</tr>
+        <tr class="firma"><td class="prod">Revisó (mañana)</td><td></td>${dias.map(() => `<td colspan="4"></td>`).join("")}</tr></tbody></table>
+        <p class="pie">Abre: porciones al abrir. ±: lo que entra (+) o sale (−) entre la mañana y la tarde. Cierra: lo que queda al cerrar. ✓ hay suficiente · ✗ hay que hacer.</p></section>`;
+    }).join("");
+    return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Planilla semanal</title><style>
+      @page{size:A4 landscape;margin:9mm}*{box-sizing:border-box}body{margin:0;font-family:Helvetica,Arial,sans-serif;color:#111}
+      section{page-break-after:always}section:last-child{page-break-after:auto}
+      header{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #111;padding-bottom:6px;margin-bottom:8px}
+      h1{margin:0;font-size:18px}header p{margin:2px 0 0;font-size:11px;color:#555}.marca{font-weight:900;letter-spacing:.2em;font-size:13px;color:#A8261E}
+      table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:9px}th,td{border:1px solid #777;height:22px;padding:1px 2px;text-align:center}
+      th{background:#eee;font-size:8px}th.dia{background:#111;color:#fff;font-size:9.5px}.prod{width:118px;text-align:left;font-size:10px;font-weight:700}.min{width:38px;font-size:8.5px}
+      td.pm{background:#f4f4f4}td.ok{border-right:2px solid #111}tr.firma td{height:20px;font-size:9px}.pie{font-size:9px;color:#444;margin:6px 0 0}
+    </style></head><body>${hojas || "<p>No hay productos cargados en estas partidas.</p>"}</body></html>`;
+  }
+  function hojaPlanilla() {
+    let off = 0; const partes = ["fria", "cocina", "pizza"];
+    const pintar = (s) => {
+      const lun = lunesDe(off);
+      $("#pv", s).innerHTML = `<b>Semana del ${pad(lun.getDate())}/${pad(lun.getMonth() + 1)}</b><br>${partes.map((id) => { const n = D.productos.filter((x) => x.partida === id).length; return `${esc(partida(id).n)}: ${n} ${n === 1 ? "producto" : "productos"}`; }).join(" · ") || "Elige al menos una partida"}`;
+    };
+    abrirHoja(`<h2>Planilla semanal</h2><p class="bajada">Una hoja por partida, de lunes a domingo: abre, entradas y salidas, cierra y ✓ hay o ✗ hacer. Con los productos y mínimos que tienes cargados.</p>
+      <div class="opciones"><button class="chip on" data-w="0">Esta semana</button><button class="chip" data-w="1">La próxima</button></div>
+      <label class="lbl">Partidas</label><div class="opciones">${PARTIDAS.filter((p) => p.id !== "general").map((p) => `<button class="chip on" data-pp="${p.id}" style="--c:${p.c}"><span class="pt"></span>${p.n}</button>`).join("")}</div>
+      <div class="pase-doc" id="pv" style="margin:16px 0 18px"></div>
+      <div class="botones"><button class="btn" data-x="no">Cerrar</button><button class="btn oro" data-x="si">${A.imprimir ? "Imprimir o PDF" : "Imprimir"}</button></div>`, (s) => {
+      pintar(s);
+      $$("[data-w]", s).forEach((b) => b.onclick = () => { off = +b.dataset.w; $$("[data-w]", s).forEach((x) => x.classList.toggle("on", x === b)); pintar(s); });
+      $$("[data-pp]", s).forEach((b) => b.onclick = () => { const i = partes.indexOf(b.dataset.pp); if (i >= 0) partes.splice(i, 1); else partes.push(b.dataset.pp); b.classList.toggle("on", i < 0); pintar(s); });
+      $('[data-x="no"]', s).onclick = cerrarHoja;
+      $('[data-x="si"]', s).onclick = () => {
+        if (!partes.length) { toast("Elige al menos una partida"); return; }
+        const html = planillaHTML(off, partes);
+        if (A.imprimir) { A.imprimir(html, "Planilla semanal"); return; }
+        try { const w = window.open("", "_blank"); if (!w) throw 0; w.document.write(html); w.document.close(); w.focus(); w.print(); }
+        catch (e) { toast("Para imprimir o guardar en PDF, usa la app instalada en el teléfono"); }
+      };
+    });
+  }
+
   // ---------------- módulos ----------------
   let M = null;
   const P = {
     D: () => D, guardar: () => guardar(), refrescar: () => refrescar(), hoja: (h, cb) => abrirHoja(h, cb), cerrar: () => cerrarHoja(), toast: (a, b) => toast(a, b),
     esc, uid, hora, pad, hace, diaDe, hoyK: () => hoyK(), turno: () => st.turno, quien: () => D.quien, puede: (n) => puede(n),
     partidas: PARTIDAS, partida, compartir: (t) => compartir(t), copiar: (t) => copiar(t), ICO, vib: (m) => vib(m),
+    imprimir: A.imprimir ? (h, n) => A.imprimir(h, n) : null,
   };
 
   // ---------------- arranque ----------------
@@ -738,15 +839,23 @@
   window.__onUpdate = (txt) => {
     let r = {}; try { r = JSON.parse(txt); } catch (e) {}
     const manual = st.buscando; st.buscando = false;
-    if (r.estado === "apk") { st.apkNueva = r.version || "nueva"; if (!st.hoja) refrescar(); toast(`Hay una versión nueva de Pase: ${st.apkNueva}`); }
-    else if (manual) toast(r.estado === "error" ? "No pude revisar GitHub ahora. Prueba más tarde." : r.estado === "pantallas" ? "Pase se actualizó" : "Pase está al día");
+    if (r.estado === "apk") { st.apkNueva = r.version || "nueva"; if (!st.hoja) refrescar(); toast(`Hay una versión nueva de Project Mise: ${st.apkNueva}`); }
+    else if (manual) toast(r.estado === "error" ? "No pude revisar GitHub ahora. Prueba más tarde." : r.estado === "pantallas" ? "La app se actualizó" : "La app está al día");
   };
-  window.__onResume = () => { if (!st.hoja) { st.turno = turnoDe(Date.now()); refrescar(); } };
+  window.__onResume = () => {
+    const t = A.irA ? A.irA() : "";
+    if (t) { irA(t); return; }
+    if (!st.hoja) { st.turno = turnoDe(Date.now()); refrescar(); }
+  };
+  window.__onPermiso = (ok) => { if (st.avisosAbierto) hojaAvisos(); toast(ok ? "Listo, ya te puedo avisar" : "Sin permiso no puedo mandar avisos"); };
   window.addEventListener("storage", (e) => { if (e.key === CLAVE) { cargar(); M.asegurar(D); refrescar(); } });
 
   cargar();
   M = window.PASE_MODULOS(P);
   M.asegurar(D);
+  avisosPorDefecto();
+  if (A.setAvisos) A.setAvisos(JSON.stringify(D.avisos));
+  { const t = A.irA ? A.irA() : ""; if (t) setTimeout(() => irA(t), 50); }
   if (A.pendingApk) { const v = A.pendingApk(); if (v) st.apkNueva = v; }
   render();
   if (!D.guia) setTimeout(() => guia("inicio"), 500);

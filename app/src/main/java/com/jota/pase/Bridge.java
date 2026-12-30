@@ -57,6 +57,16 @@ final class Bridge {
     @JavascriptInterface public void installUpdate() { act.installUpdate(); }
     @JavascriptInterface public String pendingApk() { return Updater.prefs(act).getString("apkVersion", ""); }
     @JavascriptInterface public String version() { return Updater.appVersion(act) + " · pantallas " + Updater.webRun(act); }
+    @JavascriptInterface public void setAvisos(String json) { Avisos.guardar(act, json); }
+    @JavascriptInterface public boolean canNotify() { return act.puedeAvisar(); }
+    @JavascriptInterface public void askNotify() { act.pedirAvisos(); }
+    @JavascriptInterface
+    public void probarAviso(String json) {
+        try { Avisos.mostrar(act, new org.json.JSONObject(json).put("tipo", "libre"), 99); } catch (Exception ignored) {}
+    }
+    @JavascriptInterface public void imprimir(String html, String nombre) { act.imprimir(html, nombre == null ? "Project Mise" : nombre); }
+    @JavascriptInterface public String irA() { String t = act.irA; act.irA = ""; return t; }
+
     @JavascriptInterface public void vibrate(double ms) {
         try {
             android.os.Vibrator v = (android.os.Vibrator) act.getSystemService(Context.VIBRATOR_SERVICE);

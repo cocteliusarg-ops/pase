@@ -596,7 +596,71 @@ window.PASE_MODULOS = (P) => {
     },
   };
 
-  const MODS = { pedidos, vencimientos, temperaturas, aceite, mermas, procesos, limpieza, recetas };
+  // ------------------------------------------------------------ REPORTE DEL MES (solo administrador)
+  const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+  const reporte = {
+    n: "Reporte del mes", c: "#CFA75E", oculto: true, i: "",
+    off: 0,
+    datos() {
+      const d = D(), base = new Date(); base.setDate(1); base.setMonth(base.getMonth() + this.off);
+      const y = base.getFullYear(), m = base.getMonth(), pre = `${y}-${pad(m + 1)}`;
+      const enMes = (ts) => P.diaDe(ts).startsWith(pre);
+      const hoy = P.hoyK();
+      const dias = Object.keys(d.dias).filter((k) => k.startsWith(pre) && k <= hoy).sort();
+      const cumpl = { AM: [0, 0], PM: [0, 0] };
+      dias.forEach((k) => ["AM", "PM"].forEach((t) => {
+        const ids = [...d.fijas.filter((x) => x.turno === "ambos" || x.turno === t).map((x) => x.id), ...d.dias[k].extras.filter((x) => x.turno === t).map((x) => x.id)];
+        const h = d.dias[k].hechas; cumpl[t][1] += ids.length; cumpl[t][0] += ids.filter((id) => h[id] && (!h[id].turno || h[id].turno === t)).length;
+      }));
+      const contar = (arr, f) => { const o = {}; arr.forEach((x) => { const k = f(x); o[k] = (o[k] || 0) + 1; }); return Object.entries(o).sort((a, b) => b[1] - a[1]); };
+      const falt = d.faltantes.filter((f) => enMes(f.ts));
+      const mer = d.mermas.filter((x) => enMes(x.ts));
+      const pases = d.pases.filter((p) => p.dia.startsWith(pre));
+      const lect = d.temp.lecturas.filter((l) => enMes(l.ts));
+      const fuera = lect.filter((l) => { const e = d.temp.equipos.find((q) => q.id === l.eq); return e && (l.t < e.min || l.t > e.max); });
+      const ped = d.pedidos.historial.filter((x) => enMes(x.ts));
+      const quien = {};
+      const suma = (n, k) => { if (!n) return; quien[n] = quien[n] || { tareas: 0, conteos: 0, faltantes: 0, temps: 0, mermas: 0, pases: 0 }; quien[n][k]++; };
+      dias.forEach((k) => Object.values(d.dias[k].hechas).forEach((h) => suma(h.quien, "tareas")));
+      d.conteos.filter((c) => enMes(c.ts)).forEach((c) => suma(c.quien, "conteos"));
+      falt.forEach((f) => suma(f.quien, "faltantes")); lect.forEach((l) => suma(l.quien, "temps")); mer.forEach((x) => suma(x.quien, "mermas")); pases.forEach((p) => suma(p.quien, "pases"));
+      return { titulo: `${MESES[m]} de ${y}`, dias: dias.length, cumpl, falt, topFalt: contar(falt, (f) => f.n).slice(0, 5), mer, costo: mer.reduce((a, x) => a + (x.costo || 0), 0),
+        merMot: contar(mer, (x) => (MOTIVOS.find((q) => q.id === x.motivo) || MOTIVOS[5]).n), merTop: contar(mer, (x) => x.n).slice(0, 5), pases, lect: lect.length, fuera: fuera.length,
+        ped: ped.length, pedFalto: ped.filter((x) => x.recibido && x.recibido.falto.length).length, quien: Object.entries(quien).sort((a, b) => Object.values(b[1]).reduce((s, v) => s + v, 0) - Object.values(a[1]).reduce((s, v) => s + v, 0)) };
+    },
+    render() {
+      if (!P.puede("admin")) return vacio("El reporte del mes lo ve el administrador.");
+      const r = this.datos(), pct = (x) => x[1] ? Math.round((x[0] / x[1]) * 100) : 0;
+      const col = (n, t) => `<div style="text-align:center"><b style="display:block;font-family:Mono;font-size:24px">${n}</b><small style="color:#877B71">${t}</small></div>`;
+      let h = `<div class="fila-chips"><button class="chip" data-act="m:mes" data-d="-1">‹ Anterior</button><button class="chip on">${esc(r.titulo)}</button>${this.off < 0 ? `<button class="chip" data-act="m:mes" data-d="1">Siguiente ›</button>` : ""}</div>`;
+      if (!r.dias && !r.falt.length && !r.mer.length) return h + vacio("Todavía no hay datos cargados en este mes.");
+      h += `<div class="tarjeta"><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${col(pct(r.cumpl.AM) + "%", "tareas AM")}${col(pct(r.cumpl.PM) + "%", "tareas PM")}${col(r.pases.length, "pases dejados")}</div></div>`;
+      const barras = (arr, color) => { const mx = Math.max(1, ...arr.map((x) => x[1])); return arr.map(([n, k]) => `<div style="margin-top:8px"><div style="display:flex;justify-content:space-between;font-size:13.5px"><span>${esc(n)}</span><b style="font-family:Mono">${k}</b></div><div class="barra"><i style="width:${(k / mx) * 100}%;background:${color}"></i></div></div>`).join(""); };
+      h += sec("Faltantes en servicio", r.falt.length) + (r.topFalt.length ? `<div class="tarjeta" style="margin-top:0"><p>Los que más se repiten. Conviene subirles el mínimo.</p>${barras(r.topFalt, "#D23A30")}</div>` : vacio("Sin faltantes este mes."));
+      h += sec("Mermas", r.costo ? pesos(r.costo) : r.mer.length) + (r.mer.length ? `<div class="tarjeta" style="margin-top:0"><p>Por motivo</p>${barras(r.merMot, "#F4C3A5")}<p style="margin-top:14px">Lo que más se tiró</p>${barras(r.merTop, "#F4C3A5")}</div>` : vacio("Sin mermas este mes."));
+      h += sec("Controles") + `<div class="lista">${fila("Temperaturas anotadas", `${r.lect} lecturas · ${r.fuera} fuera de rango`)}${fila("Pedidos", `${r.ped} enviados · ${r.pedFalto} llegaron con faltas`)}${fila("Días con actividad", `${r.dias} ${r.dias === 1 ? "día" : "días"}`)}</div>`;
+      h += sec("Quién cargó qué") + (r.quien.length ? `<div class="lista">${r.quien.map(([n, q]) => fila(esc(n), [["tareas", "tarea", "tareas"], ["conteos", "conteo", "conteos"], ["faltantes", "faltante", "faltantes"], ["temps", "temperatura", "temperaturas"], ["mermas", "merma", "mermas"], ["pases", "pase", "pases"]].map(([k, u, v]) => q[k] && `${q[k]} ${q[k] === 1 ? u : v}`).filter(Boolean).join(" · "))).join("")}</div>` : vacio("Nadie cargó nada todavía."));
+      h += `<div class="dos-btn"><button class="btn" data-act="m:copiar">${P.ICO.copiar}Copiar</button><button class="btn" data-act="m:wa">${P.ICO.wa}WhatsApp</button></div>`;
+      if (P.imprimir) h += `<div class="pad" style="margin-top:10px"><button class="btn oro ancho" data-act="m:pdf">Guardar en PDF</button></div>`;
+      return h;
+    },
+    texto() {
+      const r = this.datos(), pct = (x) => x[1] ? Math.round((x[0] / x[1]) * 100) : 0;
+      const l = [`*REPORTE DE COCINA · ${r.titulo}*`, "", `Tareas cumplidas: AM ${pct(r.cumpl.AM)}% · PM ${pct(r.cumpl.PM)}%`, `Pases de turno dejados: ${r.pases.length}`, `Faltantes en servicio: ${r.falt.length}`];
+      if (r.topFalt.length) l.push(...r.topFalt.map(([n, k]) => `• ${n}: ${k}`));
+      l.push(`Mermas: ${r.mer.length}${r.costo ? ` (${pesos(r.costo)})` : ""}`); if (r.merTop.length) l.push(...r.merTop.map(([n, k]) => `• ${n}: ${k}`));
+      l.push(`Temperaturas: ${r.lect} lecturas, ${r.fuera} fuera de rango`, `Pedidos: ${r.ped}, ${r.pedFalto} con faltas`);
+      return l.join("\n");
+    },
+    accion(a, el) {
+      if (a === "mes") { this.off = Math.min(0, this.off + +el.dataset.d); P.refrescar(); }
+      else if (a === "copiar") P.copiar(this.texto());
+      else if (a === "wa") P.compartir(this.texto());
+      else if (a === "pdf") P.imprimir(`<!doctype html><html><head><meta charset="utf-8"><style>body{font-family:sans-serif;padding:24px;white-space:pre-wrap;font-size:14px;line-height:1.6}</style></head><body>${esc(this.texto().replace(/\*/g, ""))}</body></html>`, "Reporte " + this.datos().titulo);
+    },
+  };
+
+  const MODS = { pedidos, vencimientos, temperaturas, aceite, mermas, procesos, limpieza, recetas, reporte };
 
   // consejos de Chispa por módulo
   const AYUDA = {
@@ -607,6 +671,7 @@ window.PASE_MODULOS = (P) => {
     mermas: [{ t: "Sin culpas", p: "Anotar lo que se tira no es para retar a nadie: es para ver dónde se pierde y producir mejor." }],
     procesos: [{ t: "Paso a paso", p: "Un paso por línea y, si puedes, una foto de cómo tiene que quedar. Así se hace igual en los dos turnos." }],
     limpieza: [{ t: "La semana a la vista", p: "Los cuadros rojos son días en que no se marcó la limpieza. Los verdes, cumplida." }],
+    reporte: [{ t: "Para decidir mejor", p: "Si un faltante se repite, súbele el mínimo. Si algo se tira seguido, produce menos. Y mira qué turno cumple menos tareas." }],
     recetas: [{ t: "Costo por porción", p: "Carga el precio por kilo o por litro de cada ingrediente y te calculo cuánto cuesta cada porción." }],
   };
 
