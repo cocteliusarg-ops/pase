@@ -1,0 +1,66 @@
+package com.jota.pase;
+
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.webkit.JavascriptInterface;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.nio.charset.StandardCharsets;
+
+/** Lo que las pantallas le piden a Android. */
+final class Bridge {
+    private final MainActivity act;
+    private final File copia;
+
+    Bridge(MainActivity a) {
+        act = a;
+        copia = new File(a.getFilesDir(), "pase.json");
+    }
+
+    /** Copia de seguridad de los datos en la memoria privada de la app (además del almacenamiento de las pantallas). */
+    @JavascriptInterface
+    public synchronized void save(String json) {
+        if (json == null || json.length() > 20_000_000) return;
+        File tmp = new File(copia.getPath() + ".tmp");
+        try (FileOutputStream o = new FileOutputStream(tmp)) {
+            o.write(json.getBytes(StandardCharsets.UTF_8));
+            o.getFD().sync();
+        } catch (Exception e) { return; }
+        //noinspection ResultOfMethodCallIgnored
+        tmp.renameTo(copia);
+    }
+
+    @JavascriptInterface
+    public synchronized String load() {
+        if (!copia.isFile()) return "";
+        try (FileInputStream in = new FileInputStream(copia)) {
+            byte[] b = new byte[(int) copia.length()];
+            int n = 0, r;
+            while (n < b.length && (r = in.read(b, n, b.length - n)) > 0) n += r;
+            return new String(b, 0, n, StandardCharsets.UTF_8);
+        } catch (Exception e) { return ""; }
+    }
+
+    @JavascriptInterface public void share(String text) { act.share(text == null ? "" : text); }
+
+    @JavascriptInterface
+    public void copy(String text) {
+        ClipboardManager cm = (ClipboardManager) act.getSystemService(Context.CLIPBOARD_SERVICE);
+        if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("Pase", text == null ? "" : text));
+    }
+
+    @JavascriptInterface public void webReady() { act.webReady(); }
+    @JavascriptInterface public void checkUpdate() { act.autoUpdate(true); }
+    @JavascriptInterface public void installUpdate() { act.installUpdate(); }
+    @JavascriptInterface public String pendingApk() { return Updater.prefs(act).getString("apkVersion", ""); }
+    @JavascriptInterface public String version() { return Updater.appVersion(act) + " · pantallas " + Updater.webRun(act); }
+    @JavascriptInterface public void vibrate(double ms) {
+        try {
+            android.os.Vibrator v = (android.os.Vibrator) act.getSystemService(Context.VIBRATOR_SERVICE);
+            if (v != null) v.vibrate(android.os.VibrationEffect.createOneShot((long) Math.max(1, Math.min(200, ms)), android.os.VibrationEffect.DEFAULT_AMPLITUDE));
+        } catch (Exception ignored) {}
+    }
+}

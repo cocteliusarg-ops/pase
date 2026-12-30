@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0C0B0D">
+<title>Pase · tu cocina en orden</title>
+<meta name="claude:search" content="Pase es una app para la cocina de un restaurante: tareas por turno con quién las hizo y a qué hora, conteo de porciones con mínimos que crea tareas de producción solas, aviso de faltantes en pleno servicio y un pase de turno que se arma solo para mandar por WhatsApp. La guía es Chispa, una llamita con gorro de chef. Tema oscuro en negro, dorado y rojo con toques pastel.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+  <main id="screen"></main>
+
+  <nav class="tabs" aria-label="Secciones">
+    <button class="tab" data-tab="turno" aria-label="Turno">
+      <svg viewBox="0 0 24 24"><path d="M5 12.5l4 4 10-10"/><path d="M4 20h16" opacity=".5"/></svg>
+      <span>Turno</span>
+    </button>
+    <button class="tab" data-tab="conteo" aria-label="Conteo">
+      <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h5M8 17h3"/></svg>
+      <span>Conteo</span>
+    </button>
+    <button class="fab" id="fab" aria-label="Avisar un faltante">
+      <svg viewBox="0 0 24 24"><path d="M12 3c2.4 3.8 6 5.6 6 10.1 0 3.6-2.7 6.4-6 6.4s-6-2.8-6-6.4c0-2.6 1.5-4 2.4-5.3.3 1.6 1.1 2.6 2 3-.4-3 .4-5.6 1.6-7.8z"/><path d="M12 11v3.5M12 17.3v.2"/></svg>
+    </button>
+    <button class="tab" data-tab="pase" aria-label="Pase de turno">
+      <svg viewBox="0 0 24 24"><path d="M6 3h12v18l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4L6 21z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>
+      <span>Pase</span>
+    </button>
+    <button class="tab" data-tab="mas" aria-label="Más">
+      <svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></svg>
+      <span>Más</span>
+    </button>
+  </nav>
+
+  <div class="scrim" id="scrim"></div>
+  <section class="sheet" id="sheet" role="dialog" aria-modal="true"></section>
+  <div class="toast" id="toast" role="status"></div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
