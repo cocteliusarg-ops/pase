@@ -30,6 +30,8 @@ public class MainActivity extends Activity {
     private static final Handler main = new Handler(Looper.getMainLooper());
 
     WebView web;
+    static final int REQ_FOTO = 51;
+    private android.webkit.ValueCallback<Uri[]> elegir;
     private volatile boolean webOk = false;
 
     @Override
@@ -84,7 +86,21 @@ public class MainActivity extends Activity {
                 return serve(req.getUrl());
             }
         });
-        web.setWebChromeClient(new WebChromeClient());
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView v, android.webkit.ValueCallback<Uri[]> cb, FileChooserParams params) {
+                if (elegir != null) elegir.onReceiveValue(null);
+                elegir = cb;
+                Intent i = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*");
+                try {
+                    startActivityForResult(Intent.createChooser(i, "Elegir una foto"), REQ_FOTO);
+                } catch (Exception e) {
+                    elegir = null;
+                    return false;
+                }
+                return true;
+            }
+        });
         web.addJavascriptInterface(new Bridge(this), "PaseNativo");
         loadApp();
     }
@@ -184,6 +200,15 @@ public class MainActivity extends Activity {
             }
             startActivity(Intent.createChooser(i, "Enviar el pase"));
         });
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != REQ_FOTO || elegir == null) return;
+        Uri u = res == RESULT_OK && data != null ? data.getData() : null;
+        elegir.onReceiveValue(u == null ? null : new Uri[]{u});
+        elegir = null;
     }
 
     @Override
