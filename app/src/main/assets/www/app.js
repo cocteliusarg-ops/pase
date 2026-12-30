@@ -100,6 +100,7 @@
     D.faltantes.filter((f) => !f.resuelto && !(f.prod && D.productos.some((p) => p.id === f.prod && p.actual < p.min))).forEach((f) => {
       out.push({ id: "falta:" + f.id, n: `Reponer ${f.n}`, sub: f.nivel === "agotado" ? "Se acabó en servicio" : "Queda poco en servicio", partida: (D.productos.find((p) => p.id === f.prod) || {}).partida || "general", momento: "auto", auto: true });
     });
+    if (M) Object.entries(M.MODS).forEach(([k, m]) => { if (m.auto) m.auto().forEach((x) => out.push({ ...x, momento: "auto", auto: true, modulo: k })); });
     D.fijas.filter((x) => x.turno === "ambos" || x.turno === t).forEach((x) => out.push({ ...x }));
     d.extras.filter((x) => x.turno === t).forEach((x) => out.push({ ...x, momento: "agregadas", sub: `La agregó ${x.de}` }));
     out.forEach((x) => { const h = d.hechas[x.id]; if (h && (!h.turno || h.turno === t)) x.hecha = h; });
@@ -152,8 +153,8 @@
       { t: "Mándalo por WhatsApp", p: "Con Enviar se abre WhatsApp con el pase listo. Al guardarlo, lo ve el turno que entra apenas abre Pase." },
     ],
     mas: [
-      { t: "Lo que viene", p: "Pedidos, vencimientos, temperaturas, aceite, mermas, procesos, limpieza y recetas. Los voy sumando de a uno." },
-      { t: "Tu cocina, tus reglas", p: "Abajo cambias el equipo, los productos con sus mínimos y las tareas fijas de cada turno." },
+      { t: "Ocho módulos más", p: "Pedidos, vencimientos, temperaturas, aceite, mermas, procesos, limpieza y recetas. Lo importante de cada uno aparece solo en Turno." },
+      { t: "Tu cocina, tus reglas", p: "Abajo das los rangos: el administrador cambia todo, los encargados cargan y dejan el pase, y el equipo marca y avisa." },
     ],
   };
 
@@ -166,13 +167,18 @@
     const h = new Date().getHours();
     const cierre = (st.turno === "AM" && h >= 14 && h < 16) || (st.turno === "PM" && (h >= 22 || h < CORTE));
     if (cierre && !D.pases.some((p) => p.dia === hoyK() && p.turno === st.turno)) out.push({ t: "Se viene el cierre", p: "Antes de irte, deja el pase de turno. Ya está casi armado en la pestaña Pase.", b: "Ir al pase", act: "pase" });
+    if (M) {
+      const v = M.MODS.vencimientos.auto().length; if (v) out.push({ t: v === 1 ? "Algo vence hoy" : `${v} cosas vencen hoy o ya vencieron`, p: "Úsalas primero o tíralas y anota la merma. Están en Vencimientos.", b: "Ver vencimientos", act: "mod:vencimientos" });
+      const tf = M.MODS.temperaturas.faltan().length; if (tf) out.push({ t: "Faltan temperaturas", p: `Quedan ${tf} ${tf === 1 ? "equipo" : "equipos"} sin anotar en este turno. Es un minuto y deja todo registrado.`, b: "Anotar ahora", act: "mod:temperaturas" });
+      const ac = M.MODS.aceite.vencidas().length; if (ac) out.push({ t: "Toca cambiar aceite", p: `${M.MODS.aceite.vencidas().map((f) => f.n).join(", ")}. El aceite gastado arruina la fritura y la freidora.`, b: "Ir a Aceite", act: "mod:aceite" });
+    }
     const bajos = D.productos.filter((p) => p.actual < p.min).length;
     if (bajos >= 3) out.push({ t: `${bajos} productos bajo el mínimo`, p: "Ya los puse como tareas de producción en Turno. Si alguno no se puede hacer hoy, déjalo dicho en el pase." });
     return out;
   }
 
   function guia(clave) {
-    const pasos = clave === "inicio" ? GUIA.inicio : [...consejosVivos(), ...(GUIA[clave] || GUIA.turno)];
+    const pasos = clave === "inicio" ? GUIA.inicio : [...consejosVivos(), ...(clave === "mod" && M ? M.AYUDA[st.mod] || [] : GUIA[clave] || GUIA.turno)];
     let i = 0;
     let g = $("#guia");
     if (!g) { g = document.createElement("div"); g.id = "guia"; g.className = "guia"; g.setAttribute("role", "dialog"); $("#app").appendChild(g); }
@@ -184,7 +190,7 @@
         <span style="display:flex;gap:8px">${x.b ? `<button class="btn claro" data-g="act">${esc(x.b)}</button>` : ""}<button class="btn osc" data-g="sig">${ult ? "Entendido" : "Siguiente"}</button></span></div>`;
       $(".cerrar-g", g).onclick = cerrar;
       $('[data-g="sig"]', g).onclick = () => { if (ult) cerrar(); else { i++; pintar(); } };
-      const ab = $('[data-g="act"]', g); if (ab) ab.onclick = () => { cerrar(); accion(x.act); };
+      const ab = $('[data-g="act"]', g); if (ab) ab.onclick = () => { cerrar(); accion(x.act, ab); };
     };
     const cerrar = () => { g.classList.remove("on"); if (clave === "inicio" && !D.guia) { D.guia = 1; guardar(); } st.cerrarGuia = null; };
     st.cerrarGuia = cerrar;
@@ -257,7 +263,8 @@
   function filaTarea(x) {
     const p = partida(x.partida);
     const sub = x.hecha ? `${esc(x.hecha.quien)} · ${hora(x.hecha.ts)}` : esc(x.sub || "");
-    return `<button class="tarea${x.hecha ? " hecha" : ""}${x.auto ? " auto" : ""}" data-act="marcar" data-id="${esc(x.id)}">
+    const act = x.modulo ? `data-act="abrir-mod" data-k="${x.modulo}"` : `data-act="marcar" data-id="${esc(x.id)}"`;
+    return `<button class="tarea${x.hecha ? " hecha" : ""}${x.auto ? " auto" : ""}" ${act}>
       <span class="caja">${ICO.check}</span><span class="tx"><b>${esc(x.n)}</b>${sub ? `<small>${sub}</small>` : ""}</span>
       ${x.partida && x.partida !== "general" ? `<span class="etq" style="--c:${p.c}">${esc(p.n)}</span>` : ""}</button>`;
   }
@@ -306,6 +313,8 @@
     if (x.pendientes.length) { l.push("", "⏳ *Quedó pendiente*"); x.pendientes.forEach((t) => l.push(`• ${t.n}`)); }
     if (x.faltantes.length) { l.push("", "🔴 *Faltantes del servicio*"); x.faltantes.forEach((f) => l.push(`• ${f.n}: ${f.resuelto ? "repuesto" : f.nivel === "agotado" ? "se acabó" : "queda poco"}`)); }
     if (x.bajos.length) { l.push("", "📦 *Bajo el mínimo*"); x.bajos.forEach((p) => l.push(`• ${p.n}: ${p.actual} de ${p.min} ${p.u}`)); }
+    const avisos = tareasDelTurno().filter((t) => t.modulo);
+    if (avisos.length) { l.push("", "⚠️ *Avisos*"); avisos.forEach((t) => l.push(`• ${t.n}: ${t.sub}`)); }
     if (nota && nota.trim()) l.push("", "📝 *Para el turno que entra*", nota.trim());
     return l.join("\n");
   }
@@ -318,6 +327,7 @@
       ${x.hechas.map((t) => `<div class="l verde">✓ ${esc(t.n)} <span style="color:#7B6E61">· ${esc(t.hecha.quien)}</span></div>`).join("") || `<div class="l">Nada marcado todavía.</div>`}
       ${x.pendientes.length ? `<div class="corte"></div><div class="t">PENDIENTE</div>${x.pendientes.map((t) => `<div class="l">○ ${esc(t.n)}</div>`).join("")}` : ""}
       ${x.faltantes.length ? `<div class="corte"></div><div class="t rojo">FALTANTES</div>${x.faltantes.map((f) => `<div class="l rojo">● ${esc(f.n)} · ${f.resuelto ? "repuesto" : f.nivel === "agotado" ? "se acabó" : "queda poco"}</div>`).join("")}` : ""}
+      ${tareasDelTurno().some((t) => t.modulo) ? `<div class="corte"></div><div class="t">AVISOS</div>${tareasDelTurno().filter((t) => t.modulo).map((t) => `<div class="l">! ${esc(t.n)}</div>`).join("")}` : ""}
       ${x.bajos.length ? `<div class="corte"></div><div class="t">BAJO EL MÍNIMO</div>${x.bajos.map((p) => `<div class="l">${esc(p.n)}: <b>${p.actual}</b> de ${p.min} ${esc(p.u)}</div>`).join("")}` : ""}
     </div>`;
     h += `<div class="sec" style="margin-top:28px"><h2>Para el turno que entra</h2></div>
@@ -331,22 +341,13 @@
   }
 
   // ---------------- pantalla: Más ----------------
-  const MODULOS = [
-    { n: "Pedidos", d: "Por categoría, con los días en que se puede pedir cada artículo.", c: "#CFA75E", i: `<path d="M5 7h14l-1.4 10.5a2 2 0 0 1-2 1.5H8.4a2 2 0 0 1-2-1.5z"/><path d="M9 7a3 3 0 0 1 6 0"/>` },
-    { n: "Vencimientos", d: "Etiquetas con fecha, qué usar primero y qué vence hoy.", c: "#F4C3A5", i: `<path d="M4 12.5 11.5 5H19v7.5L11.5 20z"/><circle cx="15" cy="9" r="1.4"/>` },
-    { n: "Temperaturas", d: "Cámaras y freezers, con aviso si algo sale del rango.", c: "#A9D3EE", i: `<path d="M10 14.5V5a2 2 0 0 1 4 0v9.5a4 4 0 1 1-4 0z"/><path d="M12 9v7"/>` },
-    { n: "Aceite", d: "Cuándo se cambió el aceite de cada freidora y cuándo toca.", c: "#EEE3A1", i: `<path d="M12 4c3 4 5 6.5 5 9.5a5 5 0 0 1-10 0C7 10.5 9 8 12 4z"/>` },
-    { n: "Mermas", d: "Qué se tiró, cuánto y por qué, para cortar la pérdida.", c: "#D23A30", i: `<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>` },
-    { n: "Procesos", d: "Cómo se hace cada cosa, paso a paso y con foto.", c: "#C8BFEF", i: `<path d="M6 4h9l3 3v13H6z"/><path d="M9 11h6M9 15h6"/>` },
-    { n: "Limpieza", d: "La rotación por días y por partida, con quién la hizo.", c: "#A6DDBE", i: `<path d="M7 21l2-9h6l2 9"/><path d="M12 12V3"/>` },
-    { n: "Recetas", d: "Fichas técnicas con rendimiento y costo por porción.", c: "#F6A6B2", i: `<path d="M5 5h10a3 3 0 0 1 3 3v12H8a3 3 0 0 1-3-3z"/><path d="M9 9h5M9 13h5"/>` },
-  ];
   function vistaMas() {
     let h = cabeza("Más", "Pase · tu cocina en orden", "mas");
-    h += `<div class="sec"><h2>Lo que viene</h2><span>8 módulos</span></div><div class="modulos">${MODULOS.map((m) => `
-      <button class="modulo" style="--c:${m.c}" data-act="pronto" data-n="${esc(m.n)}"><span class="pronto">Pronto</span><span class="ico"><svg viewBox="0 0 24 24">${m.i}</svg></span><b>${m.n}</b><small>${m.d}</small></button>`).join("")}</div>`;
+    h += `<div class="sec"><h2>Módulos</h2><span>${Object.keys(M.MODS).length}</span></div><div class="modulos">${Object.entries(M.MODS).map(([k, m]) => `
+      <button class="modulo" style="--c:${m.c}" data-act="abrir-mod" data-k="${k}"><span class="ico"><svg viewBox="0 0 24 24">${m.i}</svg></span><b>${m.n}</b><small>${esc(m.resumen())}</small></button>`).join("")}</div>`;
     h += `<div class="sec"><h2>Tu cocina</h2></div><div class="lista">
-      ${filaAjuste("equipo", "Equipo", `${D.equipo.length} personas en AM y PM`)}
+      ${filaAjuste("equipo", "Equipo y rangos", `${D.equipo.length} personas · administrador, encargados y equipo`)}
+      ${puede("admin") ? filaAjuste("pin", "PIN del administrador", D.pin ? "Activo: se pide al elegir tu nombre" : "Sin PIN todavía") : ""}
       ${filaAjuste("productos", "Productos y mínimos", `${D.productos.length} producciones propias`)}
       ${filaAjuste("fijas", "Tareas fijas", `${D.fijas.length} tareas de apertura, servicio y cierre`)}
       ${filaAjuste("nombre", "Tu nombre en la app", `Hola, ${D.nombre}`)}
@@ -356,13 +357,19 @@
     </div><p class="marca">Pase ${A.version ? esc(A.version()) : "0.1"} · Creada y desarrollada por Joao Ferreira</p>`;
     return h;
   }
+  function vistaMod() {
+    const m = M.MODS[st.mod];
+    return `<header class="cabeza"><small><button data-act="volver" style="color:#CFA75E;font-weight:800">‹ Más</button></small><h1>${esc(m.n)}</h1>
+      <button class="chispa-btn" data-act="guia" data-k="mod" aria-label="Preguntarle a Chispa">${CHISPA(40)}</button></header>` + barraQuien() + m.render();
+  }
   const filaAjuste = (k, n, d) => `<button class="ajuste" data-act="ajuste" data-k="${k}"><span class="tx"><b>${n}</b><small>${esc(d)}</small></span>${ICO.flecha}</button>`;
 
   // ---------------- render ----------------
   function render() {
     const s = $("#screen");
-    s.innerHTML = { turno: vistaTurno, conteo: vistaConteo, pase: vistaPase, mas: vistaMas }[st.tab]();
-    $$(".tab").forEach((t) => t.classList.toggle("on", t.dataset.tab === st.tab));
+    s.innerHTML = { turno: vistaTurno, conteo: vistaConteo, pase: vistaPase, mas: vistaMas, mod: vistaMod }[st.tab]();
+    $$(".tab").forEach((t) => t.classList.toggle("on", t.dataset.tab === (st.tab === "mod" ? "mas" : st.tab)));
+    if (st.tab === "mod" && M.MODS[st.mod].enlazar) M.MODS[st.mod].enlazar(s);
     const act = D.faltantes.filter((f) => !f.resuelto).length;
     const tt = $('.tab[data-tab="turno"]');
     let b = $(".burbuja", tt); if (b) b.remove();
@@ -424,9 +431,9 @@
     abrirHoja(`<h2>¿Quién está usando Pase?</h2><p class="bajada">Lo que marques queda con este nombre y la hora.</p>
       <div class="opciones">${lista.map((e) => `<button class="chip${e.n === D.quien ? " on" : ""}" data-q="${esc(e.n)}">${esc(e.n)}<small style="opacity:.6;font-family:Mono;font-size:11px">${e.turno === "ambos" ? "" : e.turno}</small></button>`).join("")}</div>`, (s) => {
       $$("[data-q]", s).forEach((b) => b.onclick = () => {
-        D.quien = b.dataset.q; const e = D.equipo.find((x) => x.n === D.quien);
-        if (e && e.turno !== "ambos") st.turno = e.turno;
-        guardar(); cerrarHoja(); render(); toast(`Hola, ${D.quien}`);
+        const e = D.equipo.find((x) => x.n === b.dataset.q);
+        const entrar = () => { D.quien = e.n; if (e.turno !== "ambos") st.turno = e.turno; guardar(); cerrarHoja(); render(); toast(`Hola, ${D.quien}`); };
+        if (e.rol === "admin" && D.pin && D.quien !== e.n) pedirPin(entrar); else entrar();
       });
     });
   }
@@ -556,19 +563,20 @@
   }
 
   function hojaEquipo() {
-    const pintar = () => D.equipo.map((e) => `<div class="ajuste"><span class="tx"><b>${esc(e.n)}${e.admin ? " · encargado" : ""}</b><small>${e.turno === "ambos" ? "Los dos turnos" : "Turno " + e.turno}</small></span>
+    const pintar = () => D.equipo.map((e) => `<div class="ajuste" style="flex-wrap:wrap"><span class="tx"><b>${esc(e.n)}</b><small>${esc((RANGOS.find((r) => r.id === e.rol) || RANGOS[2]).n)} · ${e.turno === "ambos" ? "los dos turnos" : "turno " + e.turno}</small></span>
       <div class="turnos">${["AM", "PM", "ambos"].map((t) => `<button data-e="${e.id}" data-t="${t}" class="${e.turno === t ? "on" : ""}">${t === "ambos" ? "Los 2" : t}</button>`).join("")}</div>
-      ${e.admin ? "" : `<button class="mini-btn" style="background:transparent;color:#FF8F84" data-del="${e.id}">Quitar</button>`}</div>`).join("");
-    abrirHoja(`<h2>Equipo</h2><p class="bajada">Así cada uno elige su nombre al marcar. Sin cargos: solo quién está en cada turno.</p>
+      ${e.admin ? "" : `<div class="opciones" style="width:100%;margin-top:8px">${RANGOS.map((r) => `<button class="chip${e.rol === r.id ? " on" : ""}" style="height:32px" data-r="${e.id}" data-rol="${r.id}">${r.id === "admin" ? "Admin" : r.id === "encargado" ? "Encargado" : "Equipo"}</button>`).join("")}<button class="mini-btn" style="background:transparent;color:#FF8F84;margin-left:auto" data-del="${e.id}">Quitar</button></div>`}</div>`).join("");
+    abrirHoja(`<h2>Equipo y rangos</h2><p class="bajada">El administrador cambia todo. Los encargados cargan conteos, agregan tareas y dejan el pase. El equipo marca y avisa.</p>
       <div class="lista" style="margin:0" id="eq">${pintar()}</div>
       <div style="display:grid;grid-template-columns:1fr auto;gap:10px;margin-top:12px"><input class="campo" id="en" placeholder="Nombre" autocomplete="off"><button class="btn oro" data-x="add">Sumar</button></div>
       <button class="btn ancho" style="margin-top:12px" data-x="ok">Listo</button>`, (s) => {
       const enlazar = () => {
         $$("[data-e]", s).forEach((b) => b.onclick = () => { D.equipo.find((e) => e.id === b.dataset.e).turno = b.dataset.t; guardar(); $("#eq", s).innerHTML = pintar(); enlazar(); });
         $$("[data-del]", s).forEach((b) => b.onclick = () => { D.equipo = D.equipo.filter((e) => e.id !== b.dataset.del); guardar(); $("#eq", s).innerHTML = pintar(); enlazar(); });
+        $$("[data-r]", s).forEach((b) => b.onclick = () => { D.equipo.find((e) => e.id === b.dataset.r).rol = b.dataset.rol; guardar(); $("#eq", s).innerHTML = pintar(); enlazar(); });
       };
       enlazar();
-      $('[data-x="add"]', s).onclick = () => { const n = $("#en", s).value.trim(); if (!n) return; D.equipo.push({ id: uid(), n, turno: st.turno }); $("#en", s).value = ""; guardar(); $("#eq", s).innerHTML = pintar(); enlazar(); };
+      $('[data-x="add"]', s).onclick = () => { const n = $("#en", s).value.trim(); if (!n) return; D.equipo.push({ id: uid(), n, turno: st.turno, rol: "equipo" }); $("#en", s).value = ""; guardar(); $("#eq", s).innerHTML = pintar(); enlazar(); };
       $('[data-x="ok"]', s).onclick = () => { cerrarHoja(); refrescar(); };
     });
   }
@@ -616,14 +624,18 @@
 
   function vaciar() {
     const nombre = D.nombre;
-    D = { v: 1, ejemplo: false, nombre, quien: nombre, equipo: [{ id: "jota", n: nombre, turno: "ambos", admin: true }], productos: [],
+    D = { v: 1, ejemplo: false, nombre, quien: nombre, equipo: [{ id: "jota", n: nombre, turno: "ambos", admin: true, rol: "admin" }], productos: [], pin: D.pin,
       fijas: ejemplo().fijas, dias: {}, pases: [], faltantes: [], conteos: [], guia: 1 };
-    guardar(); render(); toast("Listo. Empieza cargando tus productos en Conteo.");
+    M.asegurar(D); guardar(); render(); toast("Listo. Empieza cargando tus productos en Conteo.");
   }
 
   function accion(act, el) {
     const id = el && el.dataset.id;
+    if (act.startsWith("m:")) { M.MODS[st.mod].accion(act.slice(2), el); return; }
+    if (act.startsWith("mod:")) { abrirMod(act.slice(4)); return; }
     switch (act) {
+      case "abrir-mod": abrirMod(el.dataset.k); break;
+      case "volver": ir("mas"); break;
       case "guia": guia(el.dataset.k); break;
       case "quien": hojaQuien(); break;
       case "pase": ir("pase"); break;
@@ -635,14 +647,14 @@
         break;
       }
       case "leido": dia(hoyK()).leido = { quien: D.quien, ts: Date.now() }; { const f = D.fijas.find((x) => x.leer); if (f) dia(hoyK()).hechas[f.id] = { quien: D.quien, ts: Date.now(), turno: st.turno }; } guardar(); refrescar(); break;
-      case "nueva-tarea": hojaTarea(); break;
+      case "nueva-tarea": if (puede("encargado")) hojaTarea(); else toast("Las tareas las agregan el administrador y los encargados"); break;
       case "filtro": st.filtro = id; refrescar(); break;
       case "menos": case "mas": {
         const p = D.productos.find((x) => x.id === id); const v = st.borrador[id] != null ? st.borrador[id] : p.actual;
         setBorrador(p, Math.max(0, v + (act === "mas" ? 1 : -1))); vib(6); break;
       }
-      case "editar-prod": hojaProducto(D.productos.find((x) => x.id === id)); break;
-      case "nuevo-prod": hojaProducto(null); break;
+      case "editar-prod": if (soloAdmin()) hojaProducto(D.productos.find((x) => x.id === id)); break;
+      case "nuevo-prod": if (soloAdmin()) hojaProducto(null); break;
       case "guardar-conteo": guardarConteo(); break;
       case "copiar": copiar(textoPase(($("#nota") || {}).value)); break;
       case "whatsapp": compartir(textoPase(($("#nota") || {}).value)); break;
@@ -658,10 +670,11 @@
         });
         break;
       }
-      case "pronto": toast(`${el.dataset.n} viene en una próxima versión`); break;
       case "ajuste": {
         const k = el.dataset.k;
+        if (["equipo", "fijas", "nombre", "vaciar", "pin", "productos"].includes(k) && !soloAdmin()) break;
         if (k === "equipo") hojaEquipo();
+        else if (k === "pin") hojaPin();
         else if (k === "productos") ir("conteo");
         else if (k === "fijas") hojaFijas();
         else if (k === "nombre") hojaNombre();
@@ -675,6 +688,39 @@
     }
   }
 
+  // ---------------- rangos ----------------
+  const RANGOS = [{ id: "admin", n: "Administrador", d: "Cambia todo: productos, mínimos, recetas, equipo" }, { id: "encargado", n: "Encargado de turno", d: "Carga conteos, agrega tareas y deja el pase" }, { id: "equipo", n: "Equipo", d: "Marca tareas, avisa faltantes y anota" }];
+  const yo = () => D.equipo.find((e) => e.n === D.quien) || { rol: "equipo" };
+  function puede(nivel) { const r = yo().rol || "equipo"; return nivel === "admin" ? r === "admin" : nivel === "encargado" ? r === "admin" || r === "encargado" : true; }
+  function soloAdmin() { if (puede("admin")) return true; toast("Esto lo cambia el administrador"); return false; }
+  function hojaPin() {
+    abrirHoja(`<h2>PIN del administrador</h2><p class="bajada">Se pide cuando alguien elige un nombre con rango de administrador. Cuando la app esté en línea, cada uno entra con su propia cuenta.</p>
+      <input class="campo" id="pi" inputmode="numeric" maxlength="6" placeholder="4 a 6 números" autocomplete="off" style="font-family:Mono;font-size:22px;letter-spacing:.3em;text-align:center">
+      <div class="botones"><button class="btn" data-x="no">Cancelar</button><button class="btn oro" data-x="si">Guardar</button></div>${D.pin ? `<button class="borrar" data-x="del">Quitar el PIN</button>` : ""}`, (s) => {
+      $('[data-x="no"]', s).onclick = cerrarHoja;
+      $('[data-x="si"]', s).onclick = () => { const v = $("#pi", s).value.replace(/\D/g, ""); if (v.length < 4) { toast("Usa entre 4 y 6 números"); return; } D.pin = v; guardar(); cerrarHoja(); refrescar(); toast("PIN guardado"); };
+      const d = $('[data-x="del"]', s); if (d) d.onclick = () => { delete D.pin; guardar(); cerrarHoja(); refrescar(); };
+    });
+  }
+  function pedirPin(si) {
+    abrirHoja(`<h2>PIN del administrador</h2><p class="bajada">Escríbelo para entrar como administrador.</p>
+      <input class="campo" id="pi" inputmode="numeric" maxlength="6" autocomplete="off" style="font-family:Mono;font-size:22px;letter-spacing:.3em;text-align:center">
+      <div class="botones"><button class="btn" data-x="no">Cancelar</button><button class="btn oro" data-x="si">Entrar</button></div>`, (s) => {
+      $('[data-x="no"]', s).onclick = cerrarHoja;
+      $('[data-x="si"]', s).onclick = () => { if ($("#pi", s).value === D.pin) { cerrarHoja(); si(); } else { toast("Ese PIN no es"); vib(40); } };
+      setTimeout(() => $("#pi", s).focus(), 300);
+    });
+  }
+  function abrirMod(k) { if (!M.MODS[k]) return; cerrarGuia(); cerrarHoja(); st.tab = "mod"; st.mod = k; render(); $("#screen").scrollTop = 0; }
+
+  // ---------------- módulos ----------------
+  let M = null;
+  const P = {
+    D: () => D, guardar: () => guardar(), refrescar: () => refrescar(), hoja: (h, cb) => abrirHoja(h, cb), cerrar: () => cerrarHoja(), toast: (a, b) => toast(a, b),
+    esc, uid, hora, pad, hace, diaDe, hoyK: () => hoyK(), turno: () => st.turno, quien: () => D.quien, puede: (n) => puede(n),
+    partidas: PARTIDAS, partida, compartir: (t) => compartir(t), copiar: (t) => copiar(t), ICO, vib: (m) => vib(m),
+  };
+
   // ---------------- arranque ----------------
   document.addEventListener("click", (e) => {
     const t = e.target.closest("[data-tab]"); if (t) { ir(t.dataset.tab); return; }
@@ -685,6 +731,7 @@
   window.__back = () => {
     const g = $("#guia"); if (g && g.classList.contains("on")) { cerrarGuia(); return true; }
     if (st.hoja) { cerrarHoja(); return true; }
+    if (st.tab === "mod") { ir("mas"); return true; }
     if (st.tab !== "turno") { ir("turno"); return true; }
     return false;
   };
@@ -695,9 +742,11 @@
     else if (manual) toast(r.estado === "error" ? "No pude revisar GitHub ahora. Prueba más tarde." : r.estado === "pantallas" ? "Pase se actualizó" : "Pase está al día");
   };
   window.__onResume = () => { if (!st.hoja) { st.turno = turnoDe(Date.now()); refrescar(); } };
-  window.addEventListener("storage", (e) => { if (e.key === CLAVE) { cargar(); refrescar(); } });
+  window.addEventListener("storage", (e) => { if (e.key === CLAVE) { cargar(); M.asegurar(D); refrescar(); } });
 
   cargar();
+  M = window.PASE_MODULOS(P);
+  M.asegurar(D);
   if (A.pendingApk) { const v = A.pendingApk(); if (v) st.apkNueva = v; }
   render();
   if (!D.guia) setTimeout(() => guia("inicio"), 500);

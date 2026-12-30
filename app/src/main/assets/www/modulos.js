@@ -1,0 +1,609 @@
+/* Módulos de la cocina: pedidos, vencimientos, temperaturas, aceite, mermas, procesos, limpieza y recetas.
+   app.js les pasa P (datos y herramientas comunes) y los muestra desde la pestaña Más. */
+window.PASE_MODULOS = (P) => {
+  "use strict";
+  const { esc, uid, hora, pad } = P;
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const DIA = 864e5;
+  const DIAS_C = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+  const DIAS_L = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+  const D = () => P.D();
+  const hoyDow = () => new Date(Date.now() - 6 * 3600e3).getDay();
+  const fecha = (ts) => { const d = new Date(ts); return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`; };
+  const inicioDia = (ts) => { const d = new Date(ts - 6 * 3600e3); d.setHours(0, 0, 0, 0); return d.getTime() + 6 * 3600e3; };
+  const pesos = (n) => "$ " + Math.round(n).toLocaleString("es-AR");
+  const num = (v) => { const n = parseFloat(String(v).replace(",", ".")); return isFinite(n) ? n : 0; };
+  const chipsDias = (sel, attr) => DIAS_C.map((d, i) => `<button class="chip${sel.includes(i) ? " on" : ""}" ${attr}="${i}">${d}</button>`).join("");
+  const toggleDias = (s, attr, arr) => $$(`[${attr}]`, s).forEach((b) => b.onclick = () => {
+    const i = +b.getAttribute(attr); const k = arr.indexOf(i); if (k >= 0) arr.splice(k, 1); else arr.push(i); arr.sort(); b.classList.toggle("on", arr.includes(i));
+  });
+  const soloAdmin = () => { if (P.puede("admin")) return true; P.toast("Esto lo cambia el administrador"); return false; };
+  const fila = (b, s, extra = "", act = "") => `<div class="ajuste"${act}><span class="tx"><b>${b}</b>${s ? `<small>${s}</small>` : ""}</span>${extra}</div>`;
+  const vacio = (t) => `<p class="vacio">${t}</p>`;
+  const sec = (t, d = "") => `<div class="sec"><h2>${t}</h2><span>${d}</span></div>`;
+  const botonMas = (act, t) => `<button class="mas-tarea" data-act="m:${act}">+ ${t}</button>`;
+
+  // ------------------------------------------------------------ datos iniciales
+  function asegurar(d) {
+    const ej = d.ejemplo, ahora = Date.now();
+    if (!d.pedidos) {
+      const cats = [{ id: "carnes", n: "Carnes" }, { id: "verdu", n: "Verdulería" }, { id: "lacteos", n: "Lácteos y fiambres" }, { id: "almacen", n: "Almacén" }, { id: "limpieza", n: "Limpieza y descartables" }];
+      const a = (n, cat, u) => ({ id: uid(), n, cat, u, dias: [0, 2, 4, 5] });
+      d.pedidos = { cats, borrador: {}, historial: [], arts: ej ? [
+        a("Bondiola", "carnes", "kg"), a("Carne picada", "carnes", "kg"), a("Ojo de bife", "carnes", "kg"), a("Pollo entero", "carnes", "u"),
+        a("Papa", "verdu", "bolsa"), a("Cebolla", "verdu", "bolsa"), a("Lechuga", "verdu", "jaula"), a("Tomate", "verdu", "caja"),
+        a("Muzzarella", "lacteos", "horma"), a("Crema", "lacteos", "lt"), a("Harina 000", "almacen", "bolsa 25 kg"), a("Aceite de girasol", "almacen", "bidón 5 lt"),
+        a("Film", "limpieza", "rollo"), a("Desengrasante", "limpieza", "bidón"),
+      ] : [] };
+    }
+    if (!d.venc) {
+      d.venc = { items: [] };
+      if (ej) {
+        const v = (n, part, dh, dv) => ({ id: uid(), n, partida: part, hecho: ahora - dh * DIA, vence: inicioDia(ahora) + dv * DIA + 18 * 3600e3, quien: "Ana", estado: "activo" });
+        d.venc.items.push(v("Salsa bolognesa", "cocina", 2, 0), v("Lengua a la vinagreta", "fria", 3, -1), v("Fileto", "pizza", 1, 2), v("Cebolla rehogada", "cocina", 1, 1), v("Humus", "fria", 0, 4));
+      }
+    }
+    if (!d.temp) {
+      d.temp = { equipos: [], lecturas: [] };
+      if (ej) {
+        d.temp.equipos = [{ id: uid(), n: "Cámara de carnes", tipo: "frio", min: 0, max: 4 }, { id: uid(), n: "Heladera de plaza fría", tipo: "frio", min: 0, max: 5 },
+          { id: uid(), n: "Bajo mesada de cocina", tipo: "frio", min: 0, max: 5 }, { id: uid(), n: "Freezer", tipo: "congelado", min: -25, max: -18 }];
+        d.temp.lecturas.push({ id: uid(), eq: d.temp.equipos[0].id, t: 3, quien: "Ana", ts: ahora - 5 * 3600e3, turno: "AM" }, { id: uid(), eq: d.temp.equipos[3].id, t: -19, quien: "Ana", ts: ahora - 5 * 3600e3, turno: "AM" });
+      }
+    }
+    if (!d.aceite) {
+      d.aceite = { freidoras: [], regs: [] };
+      if (ej) {
+        d.aceite.freidoras = [{ id: uid(), n: "Freidora 1 · papas", cada: 3 }, { id: uid(), n: "Freidora 2 · rebozados", cada: 2 }];
+        d.aceite.regs.push({ id: uid(), fr: d.aceite.freidoras[0].id, tipo: "cambio", quien: "Bruno", ts: ahora - 1.2 * DIA }, { id: uid(), fr: d.aceite.freidoras[1].id, tipo: "cambio", quien: "Caro", ts: ahora - 2.6 * DIA });
+      }
+    }
+    if (!d.mermas) {
+      d.mermas = [];
+      if (ej) d.mermas.push({ id: uid(), n: "Lengua a la vinagreta", cant: 4, u: "porc.", motivo: "vencido", costo: 9600, quien: "Eli", ts: ahora - DIA },
+        { id: uid(), n: "Milanesa", cant: 2, u: "u", motivo: "error", costo: 7000, quien: "Facu", ts: ahora - 2 * DIA }, { id: uid(), n: "Lechuga", cant: 1, u: "jaula", motivo: "mal", costo: 0, quien: "Ana", ts: ahora - 3 * DIA });
+    }
+    if (!d.procesos) {
+      d.procesos = [];
+      if (ej) d.procesos.push(
+        { id: uid(), n: "Cierre de la freidora", partida: "cocina", pasos: ["Apagar y dejar enfriar el aceite al menos 30 minutos.", "Filtrar el aceite con el cono y el papel.", "Limpiar la cuba con desengrasante y secar bien.", "Volver a cargar el aceite filtrado y tapar.", "Anotar en Aceite si se filtró o se cambió."], foto: null, quien: "Jota", ts: ahora - 5 * DIA },
+        { id: uid(), n: "Bolognesa de la casa", partida: "cocina", pasos: ["Rehogar la cebolla y la zanahoria picadas hasta que estén transparentes.", "Sumar la carne picada y dorar a fuego fuerte, sin revolver de más.", "Agregar el tomate triturado y el fileto, sal y laurel.", "Cocinar a fuego bajo 1 hora, revolviendo cada 15 minutos.", "Enfriar en bandejas, porcionar de a 250 g, rotular y guardar."], foto: null, quien: "Jota", ts: ahora - 9 * DIA },
+        { id: uid(), n: "Armado de la Gran Tabla", partida: "fria", pasos: ["Papel blanco sobre la tabla grande.", "Fiambres en pliegues de izquierda a derecha.", "Quesos en triángulos al centro.", "Tres cazuelas: boconcinos, aceitunas y ajo asado.", "Revisar que no falte nada antes de salir al salón."], foto: null, quien: "Jota", ts: ahora - 12 * DIA });
+    }
+    if (!d.limpieza) {
+      d.limpieza = { tareas: [], hechas: {} };
+      if (ej) {
+        const t = (n, part, dias, turno) => ({ id: uid(), n, partida: part, dias, turno });
+        d.limpieza.tareas = [t("Planchas y anafes", "cocina", [0, 1, 2, 3, 4, 5, 6], "PM"), t("Campana y filtros", "cocina", [1, 4], "AM"), t("Cámara de carnes por dentro", "general", [2], "AM"),
+          t("Heladeras de plaza fría", "fria", [3, 6], "AM"), t("Horno de pizza", "pizza", [0, 1, 2, 3, 4, 5, 6], "PM"), t("Piso y rejillas", "general", [0, 1, 2, 3, 4, 5, 6], "ambos")];
+        const nombres = ["Ana", "Bruno", "Eli", "Facu", "Gabi"];
+        for (let k = 1; k <= 6; k++) {
+          const f = new Date(ahora - 6 * 3600e3 - k * DIA), key = `${f.getFullYear()}-${pad(f.getMonth() + 1)}-${pad(f.getDate())}`, h = (d.limpieza.hechas[key] = {});
+          d.limpieza.tareas.forEach((x, i) => { if (x.dias.includes(f.getDay()) && (i + k) % 5 !== 0) h[x.id + (x.turno === "AM" ? "AM" : "PM")] = { quien: nombres[(i + k) % 5], ts: f.getTime() }; });
+        }
+      }
+    }
+    if (!d.recetas) {
+      d.recetas = [];
+      if (ej) d.recetas.push(
+        { id: uid(), n: "Bolognesa", cat: "Salsas", rinde: 20, u: "porc.", ings: [{ n: "Carne picada", cant: 3, u: "kg", precio: 9500 }, { n: "Cebolla", cant: 1, u: "kg", precio: 1200 }, { n: "Zanahoria", cant: 0.5, u: "kg", precio: 1100 }, { n: "Tomate triturado", cant: 3, u: "lt", precio: 2400 }, { n: "Aceite", cant: 0.2, u: "lt", precio: 3000 }], pasos: "Ver el proceso Bolognesa de la casa.", notas: "Porción de 250 g." },
+        { id: uid(), n: "Bondiola braseada", cat: "Principales", rinde: 12, u: "porc.", ings: [{ n: "Bondiola", cant: 3, u: "kg", precio: 8200 }, { n: "Cerveza negra", cant: 1, u: "lt", precio: 3500 }, { n: "Cebolla", cant: 1, u: "kg", precio: 1200 }, { n: "Fondo oscuro", cant: 1, u: "lt", precio: 1500 }], pasos: "Sellar, desglasar con la cerveza, brasear 3 horas tapada a 160 °C, enfriar en su jugo y porcionar.", notas: "Porción de 200 g cocida." });
+    }
+    d.equipo.forEach((e) => { if (!e.rol) e.rol = e.admin ? "admin" : (ej && (e.n === "Ana" || e.n === "Eli") ? "encargado" : "equipo"); });
+  }
+
+  // ------------------------------------------------------------ PEDIDOS
+  const pedidos = {
+    n: "Pedidos", c: "#CFA75E",
+    i: `<path d="M5 7h14l-1.4 10.5a2 2 0 0 1-2 1.5H8.4a2 2 0 0 1-2-1.5z"/><path d="M9 7a3 3 0 0 1 6 0"/>`,
+    resumen() {
+      const p = D().pedidos, hoy = hoyDow();
+      const ok = p.arts.filter((a) => a.dias.includes(hoy)).length;
+      return ok ? `Hoy se pueden pedir ${ok} artículos` : "Hoy no es día de pedido";
+    },
+    filtro: "todas",
+    render() {
+      const p = D().pedidos, hoy = hoyDow();
+      const dias = [...new Set(p.arts.flatMap((a) => a.dias))].sort();
+      let prox = ""; for (let k = 1; k <= 7 && !prox; k++) if (dias.includes((hoy + k) % 7)) prox = DIAS_L[(hoy + k) % 7];
+      const nb = Object.keys(p.borrador).length;
+      let h = `<div class="tarjeta"><h3>${p.arts.some((a) => a.dias.includes(hoy)) ? `Hoy, ${DIAS_L[hoy]}, es día de pedido` : `Hoy no se pide${prox ? `. El próximo pedido es el ${prox}` : ""}`}</h3>
+        <p>Carga lo que hace falta y mándalo por WhatsApp. Los artículos que no se piden hoy aparecen en gris, pero igual puedes sumarlos.</p></div>`;
+      h += `<div class="fila-chips">${[{ id: "todas", n: "Todas" }, ...p.cats].map((c) => `<button class="chip${this.filtro === c.id ? " on" : ""}" data-act="m:cat" data-id="${c.id}">${esc(c.n)}</button>`).join("")}</div>`;
+      const lista = p.arts.filter((a) => this.filtro === "todas" || a.cat === this.filtro).sort((a, b) => (b.dias.includes(hoy) - a.dias.includes(hoy)) || a.n.localeCompare(b.n));
+      h += sec("Artículos", `${nb} en el pedido`);
+      h += lista.length ? `<div class="lista">${lista.map((a) => {
+        const v = p.borrador[a.id] || 0, hoyOk = a.dias.includes(hoy);
+        return `<div class="prod" style="${hoyOk ? "" : "opacity:.55"}"><button class="nom" data-act="m:editar" data-id="${a.id}"><b>${esc(a.n)}</b>
+          <small>${esc(a.u)} · se pide ${a.dias.map((x) => DIAS_C[x]).join(", ") || "sin días"}</small></button>
+          <div class="paso"><button data-act="m:menos" data-id="${a.id}" aria-label="Uno menos">−</button><input inputmode="decimal" data-ped="${a.id}" value="${v || ""}" placeholder="0" class="${v ? "cambio" : ""}" aria-label="Cantidad de ${esc(a.n)}"><button data-act="m:mas" data-id="${a.id}" aria-label="Uno más">+</button></div></div>`;
+      }).join("")}</div>` : vacio("No hay artículos en esta categoría.");
+      h += botonMas("nuevo", "Agregar un artículo");
+      if (nb) h += `<div class="guardar-conteo"><button class="btn oro ancho" data-act="m:enviar">Armar el pedido · ${nb} ${nb === 1 ? "artículo" : "artículos"}</button></div>`;
+      if (p.historial.length) h += sec("Pedidos anteriores") + `<div class="lista">${p.historial.slice().reverse().slice(0, 8).map((x) => fila(`${fecha(x.ts)} · ${x.items.length} artículos`,
+        `${esc(x.quien)} · ${hora(x.ts)} · ${x.recibido ? `llegó${x.recibido.falto.length ? `, faltó ${esc(x.recibido.falto.join(", "))}` : " completo"}` : "esperando la entrega"}`,
+        x.recibido ? "" : `<button class="mini-btn" data-act="m:llego" data-id="${x.id}">Llegó</button>`)).join("")}</div>`;
+      return h;
+    },
+    enlazar(s) {
+      $$("[data-ped]", s).forEach((inp) => {
+        inp.onfocus = () => inp.select();
+        inp.onchange = () => { const v = num(inp.value); if (v > 0) D().pedidos.borrador[inp.dataset.ped] = v; else delete D().pedidos.borrador[inp.dataset.ped]; P.guardar(); P.refrescar(); };
+      });
+    },
+    texto() {
+      const p = D().pedidos;
+      const l = [`*PEDIDO · ${DIAS_L[hoyDow()]} ${fecha(Date.now())}*`, `Lo arma: ${P.quien()}`];
+      p.cats.forEach((c) => {
+        const xs = p.arts.filter((a) => a.cat === c.id && p.borrador[a.id]);
+        if (!xs.length) return;
+        l.push("", `*${c.n}*`); xs.forEach((a) => l.push(`• ${a.n}: ${p.borrador[a.id]} ${a.u}`));
+      });
+      return l.join("\n");
+    },
+    accion(a, el) {
+      const p = D().pedidos, id = el.dataset.id;
+      if (a === "cat") { this.filtro = id; P.refrescar(); }
+      else if (a === "mas" || a === "menos") { const v = Math.max(0, (p.borrador[id] || 0) + (a === "mas" ? 1 : -1)); if (v) p.borrador[id] = v; else delete p.borrador[id]; P.guardar(); P.refrescar(); }
+      else if (a === "nuevo" || a === "editar") { if (soloAdmin()) this.hojaArt(a === "editar" ? p.arts.find((x) => x.id === id) : null); }
+      else if (a === "enviar") {
+        const tx = this.texto();
+        P.hoja(`<h2>Pedido listo</h2><p class="bajada">Revísalo, mándalo y guárdalo para controlar la entrega.</p><div class="pase-doc" style="margin:0 0 18px;white-space:pre-wrap">${esc(tx.replace(/\*/g, ""))}</div>
+          <div class="botones"><button class="btn" data-x="c">${P.ICO.copiar}Copiar</button><button class="btn" data-x="w">${P.ICO.wa}WhatsApp</button><button class="btn oro ancho2" data-x="g">Guardar como enviado</button></div>`, (s) => {
+          $('[data-x="c"]', s).onclick = () => P.copiar(tx); $('[data-x="w"]', s).onclick = () => P.compartir(tx);
+          $('[data-x="g"]', s).onclick = () => {
+            const items = p.arts.filter((x) => p.borrador[x.id]).map((x) => ({ n: x.n, cant: p.borrador[x.id], u: x.u, cat: x.cat }));
+            p.historial.push({ id: uid(), ts: Date.now(), quien: P.quien(), items, texto: tx }); if (p.historial.length > 200) p.historial.shift();
+            p.borrador = {}; P.guardar(); P.cerrar(); P.refrescar(); P.toast("Pedido guardado. Cuando llegue, toca Llegó.");
+          };
+        });
+      } else if (a === "llego") {
+        const x = p.historial.find((y) => y.id === id); const falto = new Set();
+        P.hoja(`<h2>¿Llegó todo?</h2><p class="bajada">Toca lo que faltó o vino mal. Lo demás queda como recibido.</p>
+          <div class="elegir" style="max-height:none">${x.items.map((it, i) => `<button data-i="${i}">${esc(it.n)} · ${it.cant} ${esc(it.u)}<small>llegó</small></button>`).join("")}</div>
+          <div class="botones"><button class="btn" data-x="no">Cancelar</button><button class="btn oro" data-x="si">Guardar</button></div>`, (s) => {
+          $$("[data-i]", s).forEach((b) => b.onclick = () => { const i = +b.dataset.i; if (falto.has(i)) falto.delete(i); else falto.add(i); b.classList.toggle("on", falto.has(i)); $("small", b).textContent = falto.has(i) ? "faltó" : "llegó"; });
+          $('[data-x="no"]', s).onclick = P.cerrar;
+          $('[data-x="si"]', s).onclick = () => { x.recibido = { quien: P.quien(), ts: Date.now(), falto: [...falto].map((i) => x.items[i].n) }; P.guardar(); P.cerrar(); P.refrescar(); P.toast(falto.size ? "Anotado lo que faltó. Déjalo dicho en el pase." : "Pedido recibido completo"); };
+        });
+      }
+    },
+    hojaArt(a) {
+      const p = D().pedidos, nuevo = !a;
+      a = a || { n: "", cat: this.filtro !== "todas" ? this.filtro : p.cats[0].id, u: "kg", dias: [0, 2, 4, 5] };
+      let cat = a.cat; const dias = a.dias.slice();
+      P.hoja(`<h2>${nuevo ? "Nuevo artículo" : esc(a.n)}</h2>
+        <label class="lbl">Nombre</label><input class="campo" id="an" value="${esc(a.n)}" placeholder="Ej.: Carne picada">
+        <label class="lbl">Unidad de pedido</label><input class="campo" id="au" value="${esc(a.u)}" placeholder="kg, caja, bolsa, bidón">
+        <label class="lbl">Categoría</label><div class="opciones">${p.cats.map((c) => `<button class="chip${c.id === cat ? " on" : ""}" data-c="${c.id}">${esc(c.n)}</button>`).join("")}</div>
+        <label class="lbl">Días en que se puede pedir</label><div class="opciones">${chipsDias(dias, "data-d")}</div>
+        <div class="botones"><button class="btn" data-x="no">Cancelar</button><button class="btn oro" data-x="si">Guardar</button></div>${nuevo ? "" : `<button class="borrar" data-x="del">Quitar este artículo</button>`}`, (s) => {
+        $$("[data-c]", s).forEach((b) => b.onclick = () => { cat = b.dataset.c; $$("[data-c]", s).forEach((x) => x.classList.toggle("on", x === b)); });
+        toggleDias(s, "data-d", dias);
+        $('[data-x="no"]', s).onclick = P.cerrar;
+        $('[data-x="si"]', s).onclick = () => {
+          const n = $("#an", s).value.trim(); if (!n) return P.toast("Ponle un nombre");
+          const datos = { n, u: $("#au", s).value.trim() || "u", cat, dias };
+          if (nuevo) p.arts.push({ id: uid(), ...datos }); else Object.assign(a, datos);
+          P.guardar(); P.cerrar(); P.refrescar(); P.toast("Guardado");
+        };
+        const del = $('[data-x="del"]', s); if (del) del.onclick = () => { p.arts = p.arts.filter((x) => x !== a); delete p.borrador[a.id]; P.guardar(); P.cerrar(); P.refrescar(); };
+      });
+    },
+  };
+
+  // ------------------------------------------------------------ VENCIMIENTOS
+  const VIDA = [1, 2, 3, 4, 5, 7];
+  const vencimientos = {
+    n: "Vencimientos", c: "#F4C3A5",
+    i: `<path d="M4 12.5 11.5 5H19v7.5L11.5 20z"/><circle cx="15" cy="9" r="1.4"/>`,
+    activos() { return D().venc.items.filter((x) => x.estado === "activo").sort((a, b) => a.vence - b.vence); },
+    estado(x) { const hoy = inicioDia(Date.now()); return x.vence < Date.now() ? "vencido" : x.vence < hoy + DIA ? "hoy" : x.vence < hoy + 2 * DIA ? "manana" : "ok"; },
+    resumen() { const xs = this.activos().filter((x) => this.estado(x) === "vencido" || this.estado(x) === "hoy"); return xs.length ? `${xs.length} vencen hoy o ya vencieron` : `${this.activos().length} etiquetas activas`; },
+    auto() {
+      return this.activos().filter((x) => ["vencido", "hoy"].includes(this.estado(x))).map((x) => ({ id: "venc:" + x.id, n: `Usar o tirar ${x.n}`, sub: this.estado(x) === "vencido" ? `Venció el ${fecha(x.vence)}` : "Vence hoy", partida: x.partida, modulo: "vencimientos" }));
+    },
+    render() {
+      const xs = this.activos();
+      const grupos = [["vencido", "Vencido"], ["hoy", "Vence hoy"], ["manana", "Vence mañana"], ["ok", "Más adelante"]];
+      let h = `<div class="tarjeta"><h3>Primero lo que vence primero</h3><p>Cada cosa que se elabora o se abre lleva su etiqueta. Aquí ves qué usar antes y qué ya no se puede servir.</p></div>`;
+      if (!xs.length) h += sec("Etiquetas") + vacio("No hay etiquetas activas. Crea una cuando elabores o abras algo.");
+      grupos.forEach(([k, t]) => {
+        const g = xs.filter((x) => this.estado(x) === k); if (!g.length) return;
+        h += sec(t, g.length) + `<div class="lista">${g.map((x) => fila(`${k === "vencido" ? '<span style="color:#FF8F84">● </span>' : k === "hoy" ? '<span style="color:#EEE3A1">● </span>' : ""}${esc(x.n)}`,
+          `${esc(P.partida(x.partida).n)} · lo hizo ${esc(x.quien)} el ${fecha(x.hecho)} · vence ${fecha(x.vence)}`,
+          `<button class="mini-btn" data-act="m:usado" data-id="${x.id}">Usado</button><button class="mini-btn" style="background:transparent;color:#FF8F84;margin-left:4px" data-act="m:tirar" data-id="${x.id}">Tirar</button>`)).join("")}</div>`;
+      });
+      h += botonMas("nueva", "Nueva etiqueta");
+      return h;
+    },
+    accion(a, el) {
+      const v = D().venc, x = v.items.find((y) => y.id === el.dataset.id);
+      if (a === "usado") { x.estado = "usado"; x.cerrado = { quien: P.quien(), ts: Date.now() }; P.guardar(); P.refrescar(); P.toast(`${x.n}: usado`, () => { x.estado = "activo"; P.guardar(); P.refrescar(); }); }
+      else if (a === "tirar") mermas.hoja({ n: x.n, motivo: "vencido", alGuardar: () => { x.estado = "tirado"; x.cerrado = { quien: P.quien(), ts: Date.now() }; } });
+      else if (a === "nueva") this.hoja();
+    },
+    hoja() {
+      let dias = 3, part = "cocina";
+      const sug = [...new Set([...D().productos.map((p) => p.n), ...D().recetas.map((r) => r.n)])];
+      P.hoja(`<h2>Nueva etiqueta</h2><p class="bajada">Queda con tu nombre, la fecha y la hora.</p>
+        <label class="lbl">Qué es</label><input class="campo" id="vn" list="vsug" placeholder="Ej.: Salsa bolognesa" autocomplete="off"><datalist id="vsug">${sug.map((n) => `<option value="${esc(n)}">`).join("")}</datalist>
+        <label class="lbl">Dura</label><div class="opciones">${VIDA.map((d) => `<button class="chip${d === dias ? " on" : ""}" data-v="${d}">${d} ${d === 1 ? "día" : "días"}</button>`).join("")}</div>
+        <label class="lbl">Partida</label><div class="opciones">${P.partidas.filter((p) => p.id !== "general").map((p) => `<button class="chip${p.id === part ? " on" : ""}" data-p="${p.id}" style="--c:${p.c}"><span class="pt"></span>${p.n}</button>`).join("")}</div>
+        <div class="botones"><button class="btn" data-x="no">Cancelar</button><button class="btn oro" data-x="si">Crear etiqueta</button></div>`, (s) => {
+        $$("[data-v]", s).forEach((b) => b.onclick = () => { dias = +b.dataset.v; $$("[data-v]", s).forEach((y) => y.classList.toggle("on", y === b)); });
+        $$("[data-p]", s).forEach((b) => b.onclick = () => { part = b.dataset.p; $$("[data-p]", s).forEach((y) => y.classList.toggle("on", y === b)); });
+        $('[data-x="no"]', s).onclick = P.cerrar;
+        $('[data-x="si"]', s).onclick = () => {
+          const n = $("#vn", s).value.trim(); if (!n) return P.toast("Escribe qué es");
+          const ahora = Date.now(), x = { id: uid(), n, partida: part, hecho: ahora, vence: inicioDia(ahora) + dias * DIA + 18 * 3600e3, quien: P.quien(), estado: "activo" };
+          D().venc.items.push(x); D().venc.items = D().venc.items.filter((y) => y.estado === "activo" || ahora - y.vence < 60 * DIA);
+          P.guardar(); P.refrescar();
+          const tx = `${n.toUpperCase()}\nElaborado: ${fecha(ahora)} ${hora(ahora)}\nVence: ${fecha(x.vence)}\nPor: ${P.quien()}`;
+          P.hoja(`<h2>Etiqueta lista</h2><p class="bajada">Cópiala en la cinta o en el rótulo del envase.</p>
+            <div class="pase-doc" style="margin:0 0 18px;font-size:16px;white-space:pre-wrap;text-align:center">${esc(tx)}</div>
+            <div class="botones"><button class="btn" data-x="c">${P.ICO.copiar}Copiar</button><button class="btn oro" data-x="ok">Listo</button></div>`, (s2) => {
+            $('[data-x="c"]', s2).onclick = () => P.copiar(tx); $('[data-x="ok"]', s2).onclick = P.cerrar;
+          });
+        };
+        setTimeout(() => $("#vn", s).focus(), 300);
+      });
+    },
+  };
+
+  // ------------------------------------------------------------ TEMPERATURAS
+  const temperaturas = {
+    n: "Temperaturas", c: "#A9D3EE",
+    i: `<path d="M10 14.5V5a2 2 0 0 1 4 0v9.5a4 4 0 1 1-4 0z"/><path d="M12 9v7"/>`,
+    ultima(eq) { return D().temp.lecturas.filter((l) => l.eq === eq.id).sort((a, b) => b.ts - a.ts)[0]; },
+    fuera(eq, t) { return t < eq.min || t > eq.max; },
+    faltan() { const k = P.hoyK(), t = P.turno(); return D().temp.equipos.filter((e) => !D().temp.lecturas.some((l) => l.eq === e.id && P.diaDe(l.ts) === k && l.turno === t)); },
+    resumen() { const f = this.faltan().length; const mal = D().temp.equipos.filter((e) => { const u = this.ultima(e); return u && this.fuera(e, u.t); }).length; return mal ? `${mal} fuera de rango` : f ? `Faltan ${f} en este turno` : "Todo anotado en este turno"; },
+    auto() { const f = this.faltan(); return f.length ? [{ id: "temp:" + P.hoyK() + P.turno(), n: "Anotar temperaturas", sub: `Faltan ${f.map((e) => e.n).join(", ")}`, partida: "general", modulo: "temperaturas" }] : []; },
+    render() {
+      const t = D().temp;
+      let h = `<div class="tarjeta"><h3>Una lectura por equipo en cada turno</h3><p>Si algo sale del rango, anota qué hiciste. Así queda el registro de que se actuó a tiempo.</p></div>`;
+      h += sec("Equipos", `${t.equipos.length - this.faltan().length}/${t.equipos.length} en este turno`);
+      h += t.equipos.length ? `<div class="modulos">${t.equipos.map((e) => {
+        const u = this.ultima(e), mal = u && this.fuera(e, u.t);
+        return `<button class="modulo" style="--c:${mal ? "#D23A30" : "#A9D3EE"};min-height:118px" data-act="m:anotar" data-id="${e.id}">
+          <b style="margin:0">${esc(e.n)}</b><small>Rango ${e.min} a ${e.max} °C</small>
+          <span style="margin-top:auto;font-family:Mono;font-weight:700;font-size:26px;color:${mal ? "#FF8F84" : u ? "#F8F4EC" : "#877B71"}">${u ? `${u.t}°` : "—"}</span>
+          <small>${u ? `${esc(u.quien)} · ${P.hace(u.ts)}` : "Sin lecturas"}</small></button>`;
+      }).join("")}</div>` : vacio("Agrega las cámaras, heladeras y freezers de la cocina.");
+      h += botonMas("equipo", "Agregar un equipo");
+      const ult = t.lecturas.slice().sort((a, b) => b.ts - a.ts).slice(0, 12);
+      if (ult.length) h += sec("Últimas lecturas") + `<div class="lista">${ult.map((l) => {
+        const e = t.equipos.find((x) => x.id === l.eq) || { n: "Equipo quitado", min: -99, max: 99 };
+        return fila(`${esc(e.n)}: ${l.t} °C${this.fuera(e, l.t) ? ' <span style="color:#FF8F84">fuera de rango</span>' : ""}`, `${esc(l.quien)} · ${fecha(l.ts)} ${hora(l.ts)}${l.accion ? ` · ${esc(l.accion)}` : ""}`);
+      }).join("")}</div>`;
+      return h;
+    },
+    accion(a, el) {
+      if (a === "equipo") { if (soloAdmin()) this.hojaEquipo(); return; }
+      const e = D().temp.equipos.find((x) => x.id === el.dataset.id);
+      const u = this.ultima(e); let v = u ? u.t : e.tipo === "congelado" ? -18 : 3;
+      const ACC = ["Cerré bien la puerta", "Moví la mercadería", "Avisé a mantenimiento", "Bajé el termostato"];
+      let acc = "";
+      P.hoja(`<h2>${esc(e.n)}</h2><p class="bajada">Rango correcto: ${e.min} a ${e.max} °C.</p>
+        <div class="paso" style="justify-content:center;gap:10px"><button data-s="-1" style="width:56px;height:56px">−</button><input id="tv" inputmode="decimal" value="${v}" style="width:110px;height:56px;font-size:26px"><button data-s="1" style="width:56px;height:56px">+</button></div>
+        <div id="ta" style="display:none"><label class="lbl" style="color:#FF8F84">Está fuera de rango. ¿Qué hiciste?</label><div class="opciones">${ACC.map((x) => `<button class="chip" data-a="${esc(x)}">${esc(x)}</button>`).join("")}</div>
+        <input class="campo" id="to" placeholder="Otra cosa" style="margin-top:8px"></div>
+        <div class="botones"><button class="btn" data-x="no">Cancelar</button><button class="btn oro" data-x="si">Anotar</button></div>
+        ${P.puede("admin") ? `<button class="borrar" data-x="edit" style="color:#BFB5AA">Cambiar el nombre o el rango</button>` : ""}`, (s) => {
+        const inp = $("#tv", s), ta = $("#ta", s);
+        const ver = () => { v = num(inp.value); ta.style.display = this.fuera(e, v) ? "" : "none"; };
+        $$("[data-s]", s).forEach((b) => b.onclick = () => { inp.value = (num(inp.value) + 0.5 * +b.dataset.s).toFixed(1).replace(".0", ""); ver(); });
+        inp.oninput = ver; ver();
+        $$("[data-a]", s).forEach((b) => b.onclick = () => { acc = b.dataset.a; $$("[data-a]", s).forEach((y) => y.classList.toggle("on", y === b)); });
+        $('[data-x="no"]', s).onclick = P.cerrar;
+        $('[data-x="si"]', s).onclick = () => {
+          ver(); const otra = $("#to", s).value.trim();
+          if (this.fuera(e, v) && !acc && !otra) return P.toast("Cuenta qué hiciste antes de guardar");
+          D().temp.lecturas.push({ id: uid(), eq: e.id, t: v, quien: P.quien(), ts: Date.now(), turno: P.turno(), accion: this.fuera(e, v) ? (otra || acc) : "" });
+          if (D().temp.lecturas.length > 4000) D().temp.lecturas.splice(0, 500);
+          P.guardar(); P.cerrar(); P.refrescar(); P.toast(this.fuera(e, v) ? "Anotado. Vuelve a medir en un rato." : `${e.n}: ${v} °C`);
+        };
+        const ed = $('[data-x="edit"]', s); if (ed) ed.onclick = () => this.hojaEquipo(e);
+      });
+    },
+    hojaEquipo(e) {
+      const nuevo = !e; e = e || { n: "", tipo: "frio", min: 0, max: 5 };
+      P.hoja(`<h2>${nuevo ? "Nuevo equipo" : esc(e.n)}</h2>
+        <label class="lbl">Nombre</label><input class="campo" id="en" value="${esc(e.n)}" placeholder="Ej.: Cámara de verduras">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label class="lbl">Mínimo °C</label><input class="campo" id="emi" inputmode="decimal" value="${e.min}"></div><div><label class="lbl">Máximo °C</label><input class="campo" id="ema" inputmode="decimal" value="${e.max}"></div></div>
+        <div class="opciones" style="margin-top:10px"><button class="chip" data-r="0,4">Cámara 0 a 4</button><button class="chip" data-r="0,5">Heladera 0 a 5</button><button class="chip" data-r="-25,-18">Freezer −25 a −18</button><button class="chip" data-r="65,90">Baño maría 65 a 90</button></div>
+        <div class="botones"><button class="btn" data-x="no">Cancelar</button><button class="btn oro" data-x="si">Guardar</button></div>${nuevo ? "" : `<button class="borrar" data-x="del">Quitar este equipo</button>`}`, (s) => {
+        $$("[data-r]", s).forEach((b) => b.onclick = () => { const [a, z] = b.dataset.r.split(","); $("#emi", s).value = a; $("#ema", s).value = z; });
+        $('[data-x="no"]', s).onclick = P.cerrar;
+        $('[data-x="si"]', s).onclick = () => {
+          const n = $("#en", s).value.trim(); if (!n) return P.toast("Ponle un nombre");
+          let min = num($("#emi", s).value), max = num($("#ema", s).value); if (min > max) [min, max] = [max, min];
+          const datos = { n, min, max, tipo: max <= -10 ? "congelado" : "frio" };
+          if (nuevo) D().temp.equipos.push({ id: uid(), ...datos }); else Object.assign(e, datos);
+          P.guardar(); P.cerrar(); P.refrescar();
+        };
+        const del = $('[data-x="del"]', s); if (del) del.onclick = () => { D().temp.equipos = D().temp.equipos.filter((x) => x !== e); P.guardar(); P.cerrar(); P.refrescar(); };
+      });
+    },
+  };
+
+  // ------------------------------------------------------------ ACEITE
+  const aceite = {
+    n: "Aceite", c: "#EEE3A1",
+    i: `<path d="M12 4c3 4 5 6.5 5 9.5a5 5 0 0 1-10 0C7 10.5 9 8 12 4z"/>`,
+    ultimoCambio(f) { return D().aceite.regs.filter((r) => r.fr === f.id && r.tipo === "cambio").sort((a, b) => b.ts - a.ts)[0]; },
+    dias(f) { const u = this.ultimoCambio(f); return u ? (Date.now() - u.ts) / DIA : Infinity; },
+    vencidas() { return D().aceite.freidoras.filter((f) => this.dias(f) >= f.cada); },
+    resumen() { const v = this.vencidas(); return v.length ? `${v.length === 1 ? "Toca cambiar una freidora" : `Toca cambiar ${v.length} freidoras`}` : "Aceite al día"; },
+    auto() { return this.vencidas().map((f) => ({ id: "aceite:" + f.id + ":" + (this.ultimoCambio(f) || { ts: 0 }).ts, n: `Cambiar el aceite de ${f.n}`, sub: isFinite(this.dias(f)) ? `Último cambio hace ${Math.floor(this.dias(f))} días` : "Sin cambios anotados", partida: "cocina", modulo: "aceite" })); },
+    render() {
+      const a = D().aceite;
+      let h = `<div class="tarjeta"><h3>Aceite limpio, fritura pareja</h3><p>Anota cada cambio y cada filtrado. Te aviso en Turno cuando a una freidora le toca aceite nuevo.</p></div>` + sec("Freidoras");
+      h += a.freidoras.length ? `<div class="lista">${a.freidoras.map((f) => {
+        const d = this.dias(f), pct = isFinite(d) ? Math.min(100, (d / f.cada) * 100) : 100, mal = d >= f.cada;
+        return `<div class="prod${mal ? " cero" : d >= f.cada - 1 ? " bajo" : ""}"><button class="nom" data-act="m:editar" data-id="${f.id}"><b>${esc(f.n)}</b>
+          <small>${isFinite(d) ? `Cambio hace ${d < 1 ? "menos de un día" : Math.floor(d) + (Math.floor(d) === 1 ? " día" : " días")}` : "Sin cambios anotados"} · se cambia cada ${f.cada} días</small><div class="barra"><i style="width:${pct}%"></i></div></button>
+          <div class="paso"><button class="mini-btn" style="width:auto" data-act="m:cambio" data-id="${f.id}">Cambié</button><button class="mini-btn" style="width:auto;background:#241F26;color:#F8F4EC" data-act="m:filtro" data-id="${f.id}">Filtré</button></div></div>`;
+      }).join("")}</div>` : vacio("Agrega las freidoras de la cocina.");
+      h += botonMas("nueva", "Agregar una freidora");
+      const regs = a.regs.slice().sort((x, y) => y.ts - x.ts).slice(0, 10);
+      if (regs.length) h += sec("Historial") + `<div class="lista">${regs.map((r) => fila(`${r.tipo === "cambio" ? "Cambio de aceite" : "Filtrado"} · ${esc((a.freidoras.find((f) => f.id === r.fr) || { n: "Freidora quitada" }).n)}`, `${esc(r.quien)} · ${fecha(r.ts)} ${hora(r.ts)}`)).join("")}</div>`;
+      return h;
+    },
+    accion(a, el) {
+      const A = D().aceite, f = A.freidoras.find((x) => x.id === el.dataset.id);
+      if (a === "cambio" || a === "filtro") { A.regs.push({ id: uid(), fr: f.id, tipo: a === "cambio" ? "cambio" : "filtrado", quien: P.quien(), ts: Date.now() }); P.guardar(); P.refrescar(); P.toast(a === "cambio" ? `${f.n}: aceite nuevo` : `${f.n}: filtrado`); }
+      else if ((a === "nueva" || a === "editar") && soloAdmin()) {
+        const nuevo = a === "nueva", x = f || { n: "", cada: 3 };
+        P.hoja(`<h2>${nuevo ? "Nueva freidora" : esc(x.n)}</h2><label class="lbl">Nombre</label><input class="campo" id="fn" value="${esc(x.n)}" placeholder="Ej.: Freidora 3 · pescado">
+          <label class="lbl">Se cambia cada</label><div class="opciones">${[1, 2, 3, 4, 5, 7].map((d) => `<button class="chip${d === x.cada ? " on" : ""}" data-d="${d}">${d} ${d === 1 ? "día" : "días"}</button>`).join("")}</div>
+          <div class="botones"><button class="btn" data-x="no">Cancelar</button><button class="btn oro" data-x="si">Guardar</button></div>${nuevo ? "" : `<button class="borrar" data-x="del">Quitar esta freidora</button>`}`, (s) => {
+          let cada = x.cada;
+          $$("[data-d]", s).forEach((b) => b.onclick = () => { cada = +b.dataset.d; $$("[data-d]", s).forEach((y) => y.classList.toggle("on", y === b)); });
+          $('[data-x="no"]', s).onclick = P.cerrar;
+          $('[data-x="si"]', s).onclick = () => { const n = $("#fn", s).value.trim(); if (!n) return P.toast("Ponle un nombre"); if (nuevo) A.freidoras.push({ id: uid(), n, cada }); else Object.assign(x, { n, cada }); P.guardar(); P.cerrar(); P.refrescar(); };
+          const del = $('[data-x="del"]', s); if (del) del.onclick = () => { A.freidoras = A.freidoras.filter((y) => y !== x); P.guardar(); P.cerrar(); P.refrescar(); };
+        });
+      }
+    },
+  };
+
+  // ------------------------------------------------------------ MERMAS
+  const MOTIVOS = [{ id: "vencido", n: "Vencido" }, { id: "mal", n: "Mal estado" }, { id: "error", n: "Error de producción" }, { id: "devuelto", n: "Devuelto del salón" }, { id: "caida", n: "Se cayó o se quemó" }, { id: "otro", n: "Otro" }];
+  const mermas = {
+    n: "Mermas", c: "#D23A30",
+    i: `<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>`,
+    semana() { const d = Date.now() - 7 * DIA; return D().mermas.filter((m) => m.ts >= d); },
+    resumen() { const s = this.semana(); return s.length ? `${s.length} en los últimos 7 días` : "Nada tirado esta semana"; },
+    render() {
+      const s = this.semana(), total = s.reduce((a, m) => a + (m.costo || 0), 0);
+      const por = MOTIVOS.map((m) => ({ ...m, k: s.filter((x) => x.motivo === m.id).length })).filter((m) => m.k);
+      const max = Math.max(1, ...por.map((m) => m.k));
+      let h = `<div class="tarjeta"><h3>${s.length ? `${s.length} ${s.length === 1 ? "registro" : "registros"} en 7 días${total ? ` · ${pesos(total)}` : ""}` : "Sin mermas en 7 días"}</h3>
+        <p>Lo que se tira cuesta plata. Anotarlo muestra dónde se pierde y qué conviene producir en menor cantidad.</p>
+        ${por.map((m) => `<div style="margin-top:10px"><div style="display:flex;justify-content:space-between;font-size:13px;color:#BFB5AA"><span>${m.n}</span><b style="font-family:Mono;color:#F8F4EC">${m.k}</b></div><div class="barra"><i style="width:${(m.k / max) * 100}%;background:#D23A30"></i></div></div>`).join("")}</div>`;
+      const ult = D().mermas.slice().sort((a, b) => b.ts - a.ts).slice(0, 20);
+      h += sec("Últimas mermas") + (ult.length ? `<div class="lista">${ult.map((m) => fila(`${esc(m.n)} · ${m.cant} ${esc(m.u)}`, `${esc((MOTIVOS.find((x) => x.id === m.motivo) || MOTIVOS[5]).n)} · ${esc(m.quien)} · ${fecha(m.ts)}${m.costo ? ` · ${pesos(m.costo)}` : ""}`)).join("")}</div>` : vacio("Todavía no hay mermas anotadas."));
+      h += botonMas("nueva", "Anotar una merma");
+      return h;
+    },
+    accion(a) { if (a === "nueva") this.hoja({}); },
+    hoja(o) {
+      let motivo = o.motivo || "mal", u = "porc.";
+      const sug = [...new Set([...D().productos.map((p) => p.n), ...D().recetas.map((r) => r.n), ...D().pedidos.arts.map((x) => x.n)])];
+      P.hoja(`<h2>Anotar merma</h2><p class="bajada">Qué se tiró, cuánto y por qué.</p>
+        <label class="lbl">Qué</label><input class="campo" id="mn" list="msug" value="${esc(o.n || "")}" placeholder="Ej.: Milanesa" autocomplete="off"><datalist id="msug">${sug.map((n) => `<option value="${esc(n)}">`).join("")}</datalist>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label class="lbl">Cantidad</label><input class="campo" id="mc" inputmode="decimal" value="1"></div><div><label class="lbl">Costo aproximado</label><input class="campo" id="mp" inputmode="numeric" placeholder="Opcional"></div></div>
+        <label class="lbl">Unidad</label><div class="opciones">${["porc.", "u", "kg", "lt"].map((x) => `<button class="chip${x === u ? " on" : ""}" data-u="${x}">${x}</button>`).join("")}</div>
+        <label class="lbl">Motivo</label><div class="opciones">${MOTIVOS.map((m) => `<button class="chip${m.id === motivo ? " on" : ""}" data-m="${m.id}">${m.n}</button>`).join("")}</div>
+        <div class="botones"><button class="btn" data-x="no">Cancelar</button><button class="btn rojo" data-x="si">Anotar</button></div>`, (s) => {
+        $$("[data-u]", s).forEach((b) => b.onclick = () => { u = b.dataset.u; $$("[data-u]", s).forEach((y) => y.classList.toggle("on", y === b)); });
+        $$("[data-m]", s).forEach((b) => b.onclick = () => { motivo = b.dataset.m; $$("[data-m]", s).forEach((y) => y.classList.toggle("on", y === b)); });
+        $('[data-x="no"]', s).onclick = P.cerrar;
+        $('[data-x="si"]', s).onclick = () => {
+          const n = $("#mn", s).value.trim(); if (!n) return P.toast("Escribe qué se tiró");
+          D().mermas.push({ id: uid(), n, cant: num($("#mc", s).value) || 1, u, motivo, costo: num($("#mp", s).value), quien: P.quien(), ts: Date.now() });
+          if (D().mermas.length > 3000) D().mermas.splice(0, 300);
+          if (o.alGuardar) o.alGuardar();
+          P.guardar(); P.cerrar(); P.refrescar(); P.toast("Merma anotada");
+        };
+      });
+    },
+  };
+
+  // ------------------------------------------------------------ PROCESOS
+  function achicarFoto(file, cb) {
+    const r = new FileReader();
+    r.onload = () => { const img = new Image(); img.onload = () => { const k = Math.min(1, 900 / Math.max(img.width, img.height)); const c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); cb(c.toDataURL("image/jpeg", 0.72)); }; img.onerror = () => cb(null); img.src = r.result; };
+    r.onerror = () => cb(null); r.readAsDataURL(file);
+  }
+  const procesos = {
+    n: "Procesos", c: "#C8BFEF",
+    i: `<path d="M6 4h9l3 3v13H6z"/><path d="M9 11h6M9 15h6"/>`,
+    resumen() { return `${D().procesos.length} procesos escritos`; },
+    render() {
+      let h = `<div class="tarjeta"><h3>Que se haga igual, esté quien esté</h3><p>Cada proceso paso a paso y con foto. Si alguien nuevo entra al turno, lo lee aquí.</p></div>`;
+      P.partidas.forEach((p) => {
+        const xs = D().procesos.filter((x) => x.partida === p.id); if (!xs.length) return;
+        h += sec(p.n, xs.length) + `<div class="lista">${xs.map((x) => `<button class="ajuste" data-act="m:ver" data-id="${x.id}"><span class="tx"><b>${esc(x.n)}</b><small>${x.pasos.length} pasos${x.foto ? " · con foto" : ""} · ${esc(x.quien)}, ${fecha(x.ts)}</small></span>${P.ICO.flecha}</button>`).join("")}</div>`;
+      });
+      if (!D().procesos.length) h += vacio("Todavía no hay procesos escritos.");
+      h += botonMas("nuevo", "Escribir un proceso");
+      return h;
+    },
+    accion(a, el) {
+      const x = D().procesos.find((y) => y.id === el.dataset.id);
+      if (a === "ver") {
+        P.hoja(`<h2>${esc(x.n)}</h2><p class="bajada">${esc(P.partida(x.partida).n)} · actualizado por ${esc(x.quien)} el ${fecha(x.ts)}</p>
+          ${x.foto ? `<img src="${x.foto}" alt="" style="width:100%;border-radius:16px;margin-bottom:12px">` : ""}
+          <ol style="margin:0;padding-left:22px;font-size:16px;line-height:1.5">${x.pasos.map((p) => `<li style="margin-bottom:10px">${esc(p)}</li>`).join("")}</ol>
+          <div class="botones"><button class="btn" data-x="c">${P.ICO.copiar}Copiar</button><button class="btn oro" data-x="ok">Listo</button></div>${P.puede("admin") ? `<button class="borrar" data-x="e" style="color:#BFB5AA">Editar el proceso</button>` : ""}`, (s) => {
+          $('[data-x="c"]', s).onclick = () => P.copiar(`${x.n}\n` + x.pasos.map((p, i) => `${i + 1}. ${p}`).join("\n"));
+          $('[data-x="ok"]', s).onclick = P.cerrar; const e = $('[data-x="e"]', s); if (e) e.onclick = () => this.editar(x);
+        });
+      } else if (a === "nuevo" && soloAdmin()) this.editar(null);
+    },
+    editar(x) {
+      const nuevo = !x; x = x || { n: "", partida: "cocina", pasos: [], foto: null };
+      let part = x.partida, foto = x.foto;
+      P.hoja(`<h2>${nuevo ? "Nuevo proceso" : "Editar proceso"}</h2>
+        <label class="lbl">Nombre</label><input class="campo" id="pn" value="${esc(x.n)}" placeholder="Ej.: Apertura de la plaza fría">
+        <label class="lbl">Partida</label><div class="opciones">${P.partidas.map((p) => `<button class="chip${p.id === part ? " on" : ""}" data-p="${p.id}" style="--c:${p.c}"><span class="pt"></span>${p.n}</button>`).join("")}</div>
+        <label class="lbl">Pasos, uno por línea</label><textarea class="campo" id="pp" style="min-height:160px" placeholder="Prender la plancha&#10;Limpiar con el raspín&#10;...">${esc(x.pasos.join("\n"))}</textarea>
+        <label class="lbl">Foto</label><div id="pf">${foto ? `<img src="${foto}" alt="" style="width:100%;border-radius:14px">` : ""}</div>
+        <label class="btn ancho" style="margin-top:8px">Elegir una foto<input type="file" accept="image/*" id="pi" style="display:none"></label>
+        <div class="botones"><button class="btn" data-x="no">Cancelar</button><button class="btn oro" data-x="si">Guardar</button></div>${nuevo ? "" : `<button class="borrar" data-x="del">Quitar este proceso</button>`}`, (s) => {
+        $$("[data-p]", s).forEach((b) => b.onclick = () => { part = b.dataset.p; $$("[data-p]", s).forEach((y) => y.classList.toggle("on", y === b)); });
+        $("#pi", s).onchange = (ev) => { const f = ev.target.files[0]; if (!f) return; achicarFoto(f, (u) => { if (!u) return P.toast("No pude leer esa foto"); foto = u; $("#pf", s).innerHTML = `<img src="${u}" alt="" style="width:100%;border-radius:14px">`; }); };
+        $('[data-x="no"]', s).onclick = P.cerrar;
+        $('[data-x="si"]', s).onclick = () => {
+          const n = $("#pn", s).value.trim(), pasos = $("#pp", s).value.split("\n").map((l) => l.replace(/^\s*\d+[.)-]\s*/, "").trim()).filter(Boolean);
+          if (!n || !pasos.length) return P.toast("Ponle nombre y al menos un paso");
+          const datos = { n, partida: part, pasos, foto, quien: P.quien(), ts: Date.now() };
+          if (nuevo) D().procesos.push({ id: uid(), ...datos }); else Object.assign(x, datos);
+          P.guardar(); P.cerrar(); P.refrescar(); P.toast("Proceso guardado");
+        };
+        const del = $('[data-x="del"]', s); if (del) del.onclick = () => { D().procesos = D().procesos.filter((y) => y !== x); P.guardar(); P.cerrar(); P.refrescar(); };
+      });
+    },
+  };
+
+  // ------------------------------------------------------------ LIMPIEZA
+  const limpieza = {
+    n: "Limpieza", c: "#A6DDBE",
+    i: `<path d="M7 21l2-9h6l2 9"/><path d="M12 12V3"/>`,
+    deHoy() { const dw = hoyDow(), t = P.turno(); return D().limpieza.tareas.filter((x) => x.dias.includes(dw) && (x.turno === "ambos" || x.turno === t)); },
+    hechas(k = P.hoyK()) { return (D().limpieza.hechas[k] = D().limpieza.hechas[k] || {}); },
+    resumen() { const xs = this.deHoy(), h = this.hechas(); const f = xs.filter((x) => !h[x.id + P.turno()]).length; return xs.length ? (f ? `Faltan ${f} de ${xs.length} en este turno` : "Limpieza del turno hecha") : "Nada para este turno"; },
+    render() {
+      const xs = this.deHoy(), h = this.hechas(), t = P.turno();
+      let r = `<div class="tarjeta"><h3>Limpieza del turno ${t}</h3><p>Cada uno marca lo que limpió. Abajo está la semana completa para ver qué se cumplió.</p></div>`;
+      r += sec("Hoy", `${xs.filter((x) => h[x.id + t]).length}/${xs.length}`);
+      r += xs.length ? `<div class="lista">${xs.map((x) => { const d = h[x.id + t]; const p = P.partida(x.partida);
+        return `<button class="tarea${d ? " hecha" : ""}" data-act="m:marcar" data-id="${x.id}"><span class="caja">${P.ICO.check}</span><span class="tx"><b>${esc(x.n)}</b>${d ? `<small>${esc(d.quien)} · ${hora(d.ts)}</small>` : ""}</span>${x.partida !== "general" ? `<span class="etq" style="--c:${p.c}">${esc(p.n)}</span>` : ""}</button>`; }).join("")}</div>` : vacio("No hay limpieza programada para este turno.");
+      // semana
+      const lunes = (() => { const d = new Date(Date.now() - 6 * 3600e3); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; })();
+      const dias = [...Array(7)].map((_, i) => { const d = new Date(lunes); d.setDate(lunes.getDate() + i); return d; });
+      const key = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      r += sec("La semana") + `<div class="tarjeta" style="padding:12px;overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12.5px">
+        <tr><th></th>${dias.map((d) => `<th style="font-family:Mono;color:#877B71;font-weight:700;padding:4px 2px">${DIAS_C[d.getDay()].slice(0, 2)}</th>`).join("")}</tr>
+        ${D().limpieza.tareas.map((x) => `<tr><td style="padding:6px 6px 6px 0;color:#BFB5AA;max-width:130px">${esc(x.n)}</td>${dias.map((d) => {
+          if (!x.dias.includes(d.getDay())) return `<td></td>`;
+          const hk = D().limpieza.hechas[key(d)] || {}; const ok = Object.keys(hk).some((k) => k.startsWith(x.id));
+          const pasado = key(d) < P.hoyK();
+          return `<td style="text-align:center"><span style="display:inline-grid;place-items:center;width:22px;height:22px;border-radius:7px;background:${ok ? "#A6DDBE" : pasado ? "rgba(210,58,48,.35)" : "#241F26"};color:#0C0B0D;font-weight:800">${ok ? "✓" : ""}</span></td>`;
+        }).join("")}</tr>`).join("")}</table></div>`;
+      r += botonMas("nueva", "Agregar una limpieza");
+      if (D().limpieza.tareas.length && P.puede("admin")) r += `<div class="lista" style="margin-top:12px">${D().limpieza.tareas.map((x) => fila(esc(x.n), `${x.dias.map((d) => DIAS_C[d]).join(", ")} · ${x.turno === "ambos" ? "los dos turnos" : "turno " + x.turno}`, `<button class="mini-btn" style="background:transparent;color:#FF8F84" data-act="m:quitar" data-id="${x.id}">Quitar</button>`)).join("")}</div>`;
+      return r;
+    },
+    accion(a, el) {
+      const L = D().limpieza, id = el.dataset.id;
+      if (a === "marcar") { const h = this.hechas(), k = id + P.turno(); if (h[k]) delete h[k]; else h[k] = { quien: P.quien(), ts: Date.now() }; P.guardar(); P.refrescar(); }
+      else if (a === "quitar" && soloAdmin()) { L.tareas = L.tareas.filter((x) => x.id !== id); P.guardar(); P.refrescar(); }
+      else if (a === "nueva" && soloAdmin()) {
+        let part = "general", turno = "ambos"; const dias = [];
+        P.hoja(`<h2>Nueva limpieza</h2><label class="lbl">Qué se limpia</label><input class="campo" id="ln" placeholder="Ej.: Freezer por dentro">
+          <label class="lbl">Qué días</label><div class="opciones">${chipsDias(dias, "data-d")}</div>
+          <label class="lbl">Turno</label><div class="opciones">${["AM", "PM", "ambos"].map((t) => `<button class="chip${t === turno ? " on" : ""}" data-t="${t}">${t === "ambos" ? "Los dos" : t}</button>`).join("")}</div>
+          <label class="lbl">Partida</label><div class="opciones">${P.partidas.map((p) => `<button class="chip${p.id === part ? " on" : ""}" data-p="${p.id}" style="--c:${p.c}"><span class="pt"></span>${p.n}</button>`).join("")}</div>
+          <div class="botones"><button class="btn" data-x="no">Cancelar</button><button class="btn oro" data-x="si">Agregar</button></div>`, (s) => {
+          toggleDias(s, "data-d", dias);
+          $$("[data-t]", s).forEach((b) => b.onclick = () => { turno = b.dataset.t; $$("[data-t]", s).forEach((y) => y.classList.toggle("on", y === b)); });
+          $$("[data-p]", s).forEach((b) => b.onclick = () => { part = b.dataset.p; $$("[data-p]", s).forEach((y) => y.classList.toggle("on", y === b)); });
+          $('[data-x="no"]', s).onclick = P.cerrar;
+          $('[data-x="si"]', s).onclick = () => { const n = $("#ln", s).value.trim(); if (!n || !dias.length) return P.toast("Pon qué se limpia y al menos un día"); L.tareas.push({ id: uid(), n, partida: part, dias, turno }); P.guardar(); P.cerrar(); P.refrescar(); };
+        });
+      }
+    },
+  };
+
+  // ------------------------------------------------------------ RECETAS
+  const costo = (r) => r.ings.reduce((a, i) => a + num(i.cant) * num(i.precio), 0);
+  const recetas = {
+    n: "Recetas", c: "#F6A6B2",
+    i: `<path d="M5 5h10a3 3 0 0 1 3 3v12H8a3 3 0 0 1-3-3z"/><path d="M9 9h5M9 13h5"/>`,
+    resumen() { return `${D().recetas.length} fichas técnicas`; },
+    render() {
+      let h = `<div class="tarjeta"><h3>Fichas técnicas con costo</h3><p>Rendimiento, ingredientes y cuánto cuesta cada porción. Cambia las porciones y la receta se ajusta sola.</p></div>`;
+      const cats = [...new Set(D().recetas.map((r) => r.cat || "Sin categoría"))];
+      cats.forEach((c) => {
+        const xs = D().recetas.filter((r) => (r.cat || "Sin categoría") === c);
+        h += sec(esc(c), xs.length) + `<div class="lista">${xs.map((r) => `<button class="ajuste" data-act="m:ver" data-id="${r.id}"><span class="tx"><b>${esc(r.n)}</b><small>Rinde ${r.rinde} ${esc(r.u)} · ${costo(r) ? `${pesos(costo(r) / Math.max(1, r.rinde))} la porción` : "sin precios"}</small></span>${P.ICO.flecha}</button>`).join("")}</div>`;
+      });
+      if (!D().recetas.length) h += vacio("Todavía no hay recetas cargadas.");
+      h += botonMas("nueva", "Cargar una receta");
+      if (D().ejemplo) h += `<p class="aviso-demo">Los precios de ejemplo son inventados.</p>`;
+      return h;
+    },
+    accion(a, el) {
+      const r = D().recetas.find((x) => x.id === el.dataset.id);
+      if (a === "ver") this.ver(r, r.rinde);
+      else if (a === "nueva" && soloAdmin()) this.editar(null);
+    },
+    ver(r, porc) {
+      const k = porc / r.rinde, c = costo(r);
+      const f = (n) => (Math.round(n * 100) / 100).toLocaleString("es-AR");
+      P.hoja(`<h2>${esc(r.n)}</h2><p class="bajada">Rinde ${r.rinde} ${esc(r.u)}${c ? ` · costo total ${pesos(c)} · ${pesos(c / r.rinde)} la porción` : ""}</p>
+        <label class="lbl">Hacer para</label><div class="paso"><button data-s="-1">−</button><input id="rp" inputmode="numeric" value="${porc}" style="width:70px"><button data-s="1">+</button><span style="margin-left:8px;color:#BFB5AA">${esc(r.u)}</span></div>
+        <div class="lista" style="margin:14px 0 0">${r.ings.map((i) => fila(esc(i.n), num(i.precio) ? pesos(num(i.cant) * k * num(i.precio)) : "", `<b style="font-family:Mono">${f(num(i.cant) * k)} ${esc(i.u)}</b>`)).join("")}</div>
+        ${c && k !== 1 ? `<p class="bajada" style="margin-top:10px">Costo de esta tanda: <b style="color:#F2DDAA">${pesos(c * k)}</b></p>` : ""}
+        ${r.pasos ? `<label class="lbl">Elaboración</label><p style="margin:0;white-space:pre-wrap">${esc(r.pasos)}</p>` : ""}${r.notas ? `<label class="lbl">Notas</label><p style="margin:0">${esc(r.notas)}</p>` : ""}
+        <div class="botones"><button class="btn" data-x="c">${P.ICO.copiar}Copiar</button><button class="btn oro" data-x="ok">Listo</button></div>${P.puede("admin") ? `<button class="borrar" data-x="e" style="color:#BFB5AA">Editar la receta</button>` : ""}`, (s) => {
+        const inp = $("#rp", s);
+        $$("[data-s]", s).forEach((b) => b.onclick = () => this.ver(r, Math.max(1, (parseInt(inp.value, 10) || r.rinde) + +b.dataset.s)));
+        inp.onchange = () => this.ver(r, Math.max(1, parseInt(inp.value, 10) || r.rinde));
+        $('[data-x="c"]', s).onclick = () => P.copiar(`${r.n} · ${porc} ${r.u}\n` + r.ings.map((i) => `• ${i.n}: ${f(num(i.cant) * k)} ${i.u}`).join("\n") + (r.pasos ? `\n\n${r.pasos}` : ""));
+        $('[data-x="ok"]', s).onclick = P.cerrar; const e = $('[data-x="e"]', s); if (e) e.onclick = () => this.editar(r);
+      });
+    },
+    editar(r) {
+      const nuevo = !r; r = r || { n: "", cat: "", rinde: 10, u: "porc.", ings: [{ n: "", cant: "", u: "kg", precio: "" }], pasos: "", notas: "" };
+      const ings = r.ings.map((i) => ({ ...i }));
+      const filaIng = (i, k) => `<div style="display:grid;grid-template-columns:2fr 1fr 1fr 1.3fr auto;gap:6px;margin-bottom:6px" data-ing="${k}">
+        <input class="campo" style="padding:10px" data-f="n" value="${esc(i.n)}" placeholder="Ingrediente"><input class="campo" style="padding:10px" data-f="cant" inputmode="decimal" value="${esc(i.cant)}" placeholder="Cant.">
+        <input class="campo" style="padding:10px" data-f="u" value="${esc(i.u)}" placeholder="kg"><input class="campo" style="padding:10px" data-f="precio" inputmode="decimal" value="${esc(i.precio)}" placeholder="$ por u.">
+        <button class="mini-btn" style="background:transparent;color:#FF8F84;padding:0 6px" data-q="${k}" aria-label="Quitar">×</button></div>`;
+      P.hoja(`<h2>${nuevo ? "Nueva receta" : "Editar receta"}</h2>
+        <label class="lbl">Nombre</label><input class="campo" id="rn" value="${esc(r.n)}" placeholder="Ej.: Flan casero">
+        <div style="display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:10px"><div><label class="lbl">Categoría</label><input class="campo" id="rc" value="${esc(r.cat)}" placeholder="Postres"></div><div><label class="lbl">Rinde</label><input class="campo" id="rr" inputmode="numeric" value="${r.rinde}"></div><div><label class="lbl">Unidad</label><input class="campo" id="ru" value="${esc(r.u)}"></div></div>
+        <label class="lbl">Ingredientes · el precio es por unidad (por kg, por lt)</label><div id="ri">${ings.map(filaIng).join("")}</div>
+        <button class="mas-tarea" style="width:100%;margin:4px 0 0" data-x="add">+ Ingrediente</button>
+        <label class="lbl">Elaboración</label><textarea class="campo" id="rpa">${esc(r.pasos)}</textarea>
+        <label class="lbl">Notas</label><input class="campo" id="rno" value="${esc(r.notas)}" placeholder="Porción de 200 g">
+        <div class="botones"><button class="btn" data-x="no">Cancelar</button><button class="btn oro" data-x="si">Guardar</button></div>${nuevo ? "" : `<button class="borrar" data-x="del">Quitar esta receta</button>`}`, (s) => {
+        const leer = () => $$("[data-ing]", s).forEach((row) => { const i = ings[+row.dataset.ing]; $$("[data-f]", row).forEach((inp) => { i[inp.dataset.f] = inp.value; }); });
+        const pintar = () => { $("#ri", s).innerHTML = ings.map(filaIng).join(""); $$("[data-q]", s).forEach((b) => b.onclick = () => { leer(); ings.splice(+b.dataset.q, 1); pintar(); }); };
+        pintar();
+        $('[data-x="add"]', s).onclick = () => { leer(); ings.push({ n: "", cant: "", u: "kg", precio: "" }); pintar(); };
+        $('[data-x="no"]', s).onclick = P.cerrar;
+        $('[data-x="si"]', s).onclick = () => {
+          leer(); const n = $("#rn", s).value.trim(); if (!n) return P.toast("Ponle un nombre");
+          const datos = { n, cat: $("#rc", s).value.trim(), rinde: Math.max(1, parseInt($("#rr", s).value, 10) || 1), u: $("#ru", s).value.trim() || "porc.",
+            ings: ings.filter((i) => i.n.trim()).map((i) => ({ n: i.n.trim(), cant: num(i.cant), u: i.u.trim(), precio: num(i.precio) })), pasos: $("#rpa", s).value.trim(), notas: $("#rno", s).value.trim() };
+          if (nuevo) D().recetas.push({ id: uid(), ...datos }); else Object.assign(r, datos);
+          P.guardar(); P.cerrar(); P.refrescar(); P.toast("Receta guardada");
+        };
+        const del = $('[data-x="del"]', s); if (del) del.onclick = () => { D().recetas = D().recetas.filter((y) => y !== r); P.guardar(); P.cerrar(); P.refrescar(); };
+      });
+    },
+  };
+
+  const MODS = { pedidos, vencimientos, temperaturas, aceite, mermas, procesos, limpieza, recetas };
+
+  // consejos de Chispa por módulo
+  const AYUDA = {
+    pedidos: [{ t: "Días de pedido", p: "Cada artículo tiene sus días. Los que no se piden hoy quedan en gris, pero igual puedes sumarlos si hace falta." }, { t: "Controla la entrega", p: "Cuando llega la mercadería, toca Llegó y marca lo que faltó. Así nadie se entera tarde." }],
+    vencimientos: [{ t: "Etiqueta todo", p: "Lo que se elabora o se abre lleva su etiqueta con fecha. Lo que vence hoy aparece en Turno para que nadie lo olvide." }],
+    temperaturas: [{ t: "Una por turno", p: "Anota cada equipo una vez por turno. Si algo sale del rango, cuenta qué hiciste y vuelve a medir en un rato." }],
+    aceite: [{ t: "Cambié o filtré", p: "Toca Cambié cuando pongas aceite nuevo y Filtré cuando lo filtres. Te aviso en Turno cuando toque cambiarlo." }],
+    mermas: [{ t: "Sin culpas", p: "Anotar lo que se tira no es para retar a nadie: es para ver dónde se pierde y producir mejor." }],
+    procesos: [{ t: "Paso a paso", p: "Un paso por línea y, si puedes, una foto de cómo tiene que quedar. Así se hace igual en los dos turnos." }],
+    limpieza: [{ t: "La semana a la vista", p: "Los cuadros rojos son días en que no se marcó la limpieza. Los verdes, cumplida." }],
+    recetas: [{ t: "Costo por porción", p: "Carga el precio por kilo o por litro de cada ingrediente y te calculo cuánto cuesta cada porción." }],
+  };
+
+  return { MODS, AYUDA, asegurar, mermas };
+};
