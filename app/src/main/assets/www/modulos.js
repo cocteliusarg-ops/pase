@@ -14,6 +14,7 @@ window.PASE_MODULOS = (P) => {
   const inicioDia = (ts) => { const d = new Date(ts - 6 * 3600e3); d.setHours(0, 0, 0, 0); return d.getTime() + 6 * 3600e3; };
   const pesos = (n) => "$ " + Math.round(n).toLocaleString("es-AR");
   const num = (v) => { const n = parseFloat(String(v).replace(",", ".")); return isFinite(n) ? n : 0; };
+  const cant = (v) => { const e = Math.floor(v + 1e-9), f = v - e; return Math.abs(f - 0.5) < 1e-6 ? (e ? `${e}½` : "½") : String(Math.round(v * 100) / 100).replace(".", ","); };
   const chipsDias = (sel, attr) => DIAS_C.map((d, i) => `<button class="chip${sel.includes(i) ? " on" : ""}" ${attr}="${i}">${d}</button>`).join("");
   const toggleDias = (s, attr, arr) => $$(`[${attr}]`, s).forEach((b) => b.onclick = () => {
     const i = +b.getAttribute(attr); const k = arr.indexOf(i); if (k >= 0) arr.splice(k, 1); else arr.push(i); arr.sort(); b.classList.toggle("on", arr.includes(i));
@@ -33,6 +34,7 @@ window.PASE_MODULOS = (P) => {
       d.pedidos = { cats, borrador: {}, historial: [], arts: ej ? [
         a("Bondiola", "carnes", "kg"), a("Carne picada", "carnes", "kg"), a("Ojo de bife", "carnes", "kg"), a("Pollo entero", "carnes", "u"),
         a("Papa", "verdu", "bolsa"), a("Cebolla", "verdu", "bolsa"), a("Lechuga", "verdu", "jaula"), a("Tomate", "verdu", "caja"),
+        { ...a("Rúcula", "verdu", "cajón"), medio: true }, { ...a("Limón", "verdu", "cajón"), medio: true },
         a("Muzzarella", "lacteos", "horma"), a("Crema", "lacteos", "lt"), a("Harina 000", "almacen", "bolsa 25 kg"), a("Aceite de girasol", "almacen", "bidón 5 lt"),
         a("Film", "limpieza", "rollo"), a("Desengrasante", "limpieza", "bidón"),
       ] : [] };
@@ -116,8 +118,8 @@ window.PASE_MODULOS = (P) => {
       h += lista.length ? `<div class="lista">${lista.map((a) => {
         const v = p.borrador[a.id] || 0, hoyOk = a.dias.includes(hoy);
         return `<div class="prod" style="${hoyOk ? "" : "opacity:.55"}"><button class="nom" data-act="m:editar" data-id="${a.id}"><b>${esc(a.n)}</b>
-          <small>${esc(a.u)} · se pide ${a.dias.map((x) => DIAS_C[x]).join(", ") || "sin días"}</small></button>
-          <div class="paso"><button data-act="m:menos" data-id="${a.id}" aria-label="Uno menos">−</button><input inputmode="decimal" data-ped="${a.id}" value="${v || ""}" placeholder="0" class="${v ? "cambio" : ""}" aria-label="Cantidad de ${esc(a.n)}"><button data-act="m:mas" data-id="${a.id}" aria-label="Uno más">+</button></div></div>`;
+          <small>${esc(a.u)}${a.medio ? " · admite ½" : ""} · se pide ${a.dias.map((x) => DIAS_C[x]).join(", ") || "sin días"}</small></button>
+          <div class="paso"><button data-act="m:menos" data-id="${a.id}" aria-label="Uno menos">−</button><input inputmode="decimal" data-ped="${a.id}" value="${v ? cant(v) : ""}" placeholder="0" class="${v ? "cambio" : ""}" aria-label="Cantidad de ${esc(a.n)}"><button data-act="m:mas" data-id="${a.id}" aria-label="Uno más">+</button></div></div>`;
       }).join("")}</div>` : vacio("No hay artículos en esta categoría.");
       h += botonMas("nuevo", "Agregar un artículo");
       if (nb) h += `<div class="guardar-conteo"><button class="btn oro ancho" data-act="m:enviar">Armar el pedido · ${nb} ${nb === 1 ? "artículo" : "artículos"}</button></div>`;
@@ -129,7 +131,7 @@ window.PASE_MODULOS = (P) => {
     enlazar(s) {
       $$("[data-ped]", s).forEach((inp) => {
         inp.onfocus = () => inp.select();
-        inp.onchange = () => { const v = num(inp.value); if (v > 0) D().pedidos.borrador[inp.dataset.ped] = v; else delete D().pedidos.borrador[inp.dataset.ped]; P.guardar(); P.refrescar(); };
+        inp.onchange = () => { const a = D().pedidos.arts.find((x) => x.id === inp.dataset.ped); let v = num(inp.value.replace("½", ".5").replace(/^\./, "0.")); v = a && a.medio ? Math.round(v * 2) / 2 : Math.round(v); if (v > 0) D().pedidos.borrador[inp.dataset.ped] = v; else delete D().pedidos.borrador[inp.dataset.ped]; P.guardar(); P.refrescar(); };
       });
     },
     texto() {
@@ -138,14 +140,14 @@ window.PASE_MODULOS = (P) => {
       p.cats.forEach((c) => {
         const xs = p.arts.filter((a) => a.cat === c.id && p.borrador[a.id]);
         if (!xs.length) return;
-        l.push("", `*${c.n}*`); xs.forEach((a) => l.push(`• ${a.n}: ${p.borrador[a.id]} ${a.u}`));
+        l.push("", `*${c.n}*`); xs.forEach((a) => l.push(`• ${a.n}: ${cant(p.borrador[a.id])} ${a.u}`));
       });
       return l.join("\n");
     },
     accion(a, el) {
       const p = D().pedidos, id = el.dataset.id;
       if (a === "cat") { this.filtro = id; P.refrescar(); }
-      else if (a === "mas" || a === "menos") { const v = Math.max(0, (p.borrador[id] || 0) + (a === "mas" ? 1 : -1)); if (v) p.borrador[id] = v; else delete p.borrador[id]; P.guardar(); P.refrescar(); }
+      else if (a === "mas" || a === "menos") { const art = p.arts.find((x) => x.id === id), paso = art && art.medio ? 0.5 : 1; const v = Math.max(0, (p.borrador[id] || 0) + (a === "mas" ? paso : -paso)); if (v) p.borrador[id] = v; else delete p.borrador[id]; P.guardar(); P.refrescar(); }
       else if (a === "nuevo" || a === "editar") { if (soloAdmin()) this.hojaArt(a === "editar" ? p.arts.find((x) => x.id === id) : null); }
       else if (a === "enviar") {
         const tx = this.texto();
@@ -161,7 +163,7 @@ window.PASE_MODULOS = (P) => {
       } else if (a === "llego") {
         const x = p.historial.find((y) => y.id === id); const falto = new Set();
         P.hoja(`<h2>¿Llegó todo?</h2><p class="bajada">Toca lo que faltó o vino mal. Lo demás queda como recibido.</p>
-          <div class="elegir" style="max-height:none">${x.items.map((it, i) => `<button data-i="${i}">${esc(it.n)} · ${it.cant} ${esc(it.u)}<small>llegó</small></button>`).join("")}</div>
+          <div class="elegir" style="max-height:none">${x.items.map((it, i) => `<button data-i="${i}">${esc(it.n)} · ${cant(it.cant)} ${esc(it.u)}<small>llegó</small></button>`).join("")}</div>
           <div class="botones"><button class="btn" data-x="no">Cancelar</button><button class="btn oro" data-x="si">Guardar</button></div>`, (s) => {
           $$("[data-i]", s).forEach((b) => b.onclick = () => { const i = +b.dataset.i; if (falto.has(i)) falto.delete(i); else falto.add(i); b.classList.toggle("on", falto.has(i)); $("small", b).textContent = falto.has(i) ? "faltó" : "llegó"; });
           $('[data-x="no"]', s).onclick = P.cerrar;
@@ -172,19 +174,22 @@ window.PASE_MODULOS = (P) => {
     hojaArt(a) {
       const p = D().pedidos, nuevo = !a;
       a = a || { n: "", cat: this.filtro !== "todas" ? this.filtro : p.cats[0].id, u: "kg", dias: [0, 2, 4, 5] };
-      let cat = a.cat; const dias = a.dias.slice();
+      let cat = a.cat, medio = !!a.medio; const dias = a.dias.slice();
       P.hoja(`<h2>${nuevo ? "Nuevo artículo" : esc(a.n)}</h2>
         <label class="lbl">Nombre</label><input class="campo" id="an" value="${esc(a.n)}" placeholder="Ej.: Carne picada">
         <label class="lbl">Unidad de pedido</label><input class="campo" id="au" value="${esc(a.u)}" placeholder="kg, caja, bolsa, bidón">
         <label class="lbl">Categoría</label><div class="opciones">${p.cats.map((c) => `<button class="chip${c.id === cat ? " on" : ""}" data-c="${c.id}">${esc(c.n)}</button>`).join("")}</div>
         <label class="lbl">Días en que se puede pedir</label><div class="opciones">${chipsDias(dias, "data-d")}</div>
+        <label class="lbl">Medias unidades</label><div class="opciones"><button class="chip${medio ? " on" : ""}" data-medio="1">Se puede pedir media unidad (½)</button></div>
         <div class="botones"><button class="btn" data-x="no">Cancelar</button><button class="btn oro" data-x="si">Guardar</button></div>${nuevo ? "" : `<button class="borrar" data-x="del">Quitar este artículo</button>`}`, (s) => {
         $$("[data-c]", s).forEach((b) => b.onclick = () => { cat = b.dataset.c; $$("[data-c]", s).forEach((x) => x.classList.toggle("on", x === b)); });
         toggleDias(s, "data-d", dias);
+        $("[data-medio]", s).onclick = (ev) => { medio = !medio; ev.currentTarget.classList.toggle("on", medio); };
         $('[data-x="no"]', s).onclick = P.cerrar;
         $('[data-x="si"]', s).onclick = () => {
           const n = $("#an", s).value.trim(); if (!n) return P.toast("Ponle un nombre");
-          const datos = { n, u: $("#au", s).value.trim() || "u", cat, dias };
+          const datos = { n, u: $("#au", s).value.trim() || "u", cat, dias, medio };
+          if (!medio && p.borrador[a.id] % 1) p.borrador[a.id] = Math.ceil(p.borrador[a.id]);
           if (nuevo) p.arts.push({ id: uid(), ...datos }); else Object.assign(a, datos);
           P.guardar(); P.cerrar(); P.refrescar(); P.toast("Guardado");
         };
