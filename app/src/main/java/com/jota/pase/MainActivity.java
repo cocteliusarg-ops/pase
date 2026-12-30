@@ -69,7 +69,7 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setAllowFileAccess(false);
-        s.setAllowContentAccess(false);
+        s.setAllowContentAccess(true); // para leer la foto que elijas en la galería
         s.setGeolocationEnabled(false);
         s.setSaveFormData(false);
         s.setTextZoom(100);
