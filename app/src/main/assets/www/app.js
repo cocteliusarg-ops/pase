@@ -960,6 +960,11 @@
     const a = e.target.closest("#screen [data-act]"); if (a) { accion(a.dataset.act, a); }
   });
   $("#fab").onclick = hojaFaltante;
+  // nada fuera del contenido se puede desplazar: si el teléfono corre la página, se vuelve a su lugar
+  const app = document.getElementById("app");
+  const clavar = () => { if (app.scrollTop) app.scrollTop = 0; if (window.scrollY || document.scrollingElement.scrollTop) window.scrollTo(0, 0); };
+  app.addEventListener("scroll", clavar); window.addEventListener("scroll", clavar);
+  window.addEventListener("resize", () => { clavar(); setTimeout(clavar, 300); });
   // con el teclado abierto, la barra de abajo se esconde para que no suba con él
   document.addEventListener("focusin", (e) => { if (e.target.matches("input:not([type=checkbox]):not([type=file]), textarea")) document.body.classList.add("teclado"); });
   document.addEventListener("focusout", () => setTimeout(() => { if (!document.activeElement || !document.activeElement.matches("input, textarea")) document.body.classList.remove("teclado"); }, 120));

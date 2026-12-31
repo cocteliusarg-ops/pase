@@ -26,15 +26,17 @@
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; background: var(--negro); color: var(--blanco); }
+/* la página nunca se desplaza entera: solo se desplaza el contenido, así la barra queda clavada abajo */
+html, body { position: fixed; inset: 0; overflow: hidden; height: auto; }
 body { font-family: "Figtree", system-ui, sans-serif; font-size: 15px; line-height: 1.45; -webkit-font-smoothing: antialiased; overscroll-behavior: none; user-select: none; -webkit-user-select: none; }
 input, textarea, select, button { font: inherit; color: inherit; }
 input, textarea { user-select: text; -webkit-user-select: text; }
 button { cursor: pointer; border: 0; background: none; padding: 0; }
 :focus-visible { outline: 2px solid var(--oro-claro); outline-offset: 2px; border-radius: 8px; }
 
-#app { position: relative; height: 100%; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); overflow: hidden;
+#app { position: relative; height: 100%; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); overflow: hidden; overflow: clip;
   background: radial-gradient(120% 50% at 100% 0%, rgba(210, 58, 48, .10), transparent 60%), radial-gradient(90% 40% at 0% 0%, rgba(207, 167, 94, .08), transparent 60%), var(--negro); }
-#screen { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 0 0 calc(var(--pie) + 30px); }
+#screen { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: 0 0 calc(var(--pie) + 30px); }
 .pad { padding: 0 18px; }
 
 /* ---------- barra inferior ---------- */
