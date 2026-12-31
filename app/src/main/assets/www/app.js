@@ -81,7 +81,13 @@
   function cargar() {
     try { D = JSON.parse(localStorage.getItem(CLAVE) || "null"); } catch (e) { D = null; }
     if ((!D || D.v !== 1) && A.load) { try { D = JSON.parse(A.load() || "null"); } catch (e) { D = null; } }
-    if (!D || D.v !== 1) D = ejemplo();
+    if (!D || D.v !== 1) { D = nueva(""); D.bienvenida = true; }
+    else if (D.ejemplo && !D.ejemploElegido) { D = nueva(""); D.bienvenida = true; } // las versiones anteriores traían datos de ejemplo: se arranca en cero
+  }
+  /** Una cocina vacía, con el encargado como administrador. */
+  function nueva(nombre, extra = {}) {
+    return { v: 1, ejemplo: false, nombre, quien: nombre, equipo: [{ id: "jota", n: nombre, turno: "ambos", admin: true, rol: "admin" }],
+      productos: [], fijas: [], dias: {}, pases: [], faltantes: [], conteos: [], guia: 0, ...extra };
   }
   function guardar() { try { localStorage.setItem(CLAVE, JSON.stringify(D)); } catch (e) {} if (A.save) A.save(JSON.stringify(D)); }
   const dia = (k) => (D.dias[k] = D.dias[k] || { hechas: {}, extras: [], leido: null });
@@ -258,6 +264,7 @@
       if (!g.items.length) return;
       h += `<div class="sec"><h2>${g.n}</h2><span>${g.items.filter((x) => x.hecha).length}/${g.items.length}</span></div><div class="lista">${g.items.map(filaTarea).join("")}</div>`;
     });
+    if (!ts.length) h += `<p class="vacio" style="margin-top:14px">Todavía no hay tareas. Carga las de cada turno en Más, Tareas fijas, y tus productos con sus mínimos en Conteo.</p>`;
     h += `<button class="mas-tarea" data-act="nueva-tarea">+ Agregar una tarea a este turno</button>`;
     return h;
   }
@@ -359,7 +366,7 @@
       ${filaAjuste("nombre", "Tu nombre en la app", `Hola, ${D.nombre}`)}
       ${filaAjuste("tour", "Ver la guía de Chispa", "El recorrido del principio")}
       ${A.checkUpdate ? (st.apkNueva ? filaAjuste("instalar", `Instalar la versión ${st.apkNueva}`, "Se instala encima, sin perder tus datos") : filaAjuste("actualizar", "Buscar actualizaciones", "La app se actualiza sola desde GitHub")) : ""}
-      ${D.ejemplo ? filaAjuste("vaciar", "Empezar con mi cocina", "Borra los datos de ejemplo y deja tus listas vacías") : filaAjuste("respaldo", "Respaldo", "Copia todos tus datos como texto")}
+      ${D.ejemplo ? filaAjuste("vaciar", "Empezar con mi cocina", "Borra los datos de ejemplo y deja tus listas vacías") : filaAjuste("respaldo", "Respaldo", "Copia todos tus datos como texto") + (puede("admin") ? filaAjuste("vaciar", "Borrar todo y empezar de cero", "Deja la app vacía, como recién instalada") : "")}
     </div><p class="marca">Project Mise ${A.version ? esc(A.version()) : "0.1"} · Creada y desarrollada por Joao Ferreira</p>`;
     return h;
   }
@@ -415,7 +422,8 @@
     $("#scrim").classList.add("on"); $("#sheet").classList.add("on"); st.hoja = true;
     if (alAbrir) alAbrir($("#sheet"));
   }
-  function cerrarHoja() { $("#scrim").classList.remove("on"); $("#sheet").classList.remove("on"); st.hoja = null; }
+  function cerrarHoja() {
+    if (st.fija) return; $("#scrim").classList.remove("on"); $("#sheet").classList.remove("on"); st.hoja = null; }
   const vib = (ms) => { try { if (A.vibrate) A.vibrate(Array.isArray(ms) ? 40 : ms); else if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} };
 
   // ---------------- acciones ----------------
@@ -629,10 +637,31 @@
   }
 
   function vaciar() {
-    const nombre = D.nombre;
-    D = { v: 1, ejemplo: false, nombre, quien: nombre, equipo: [{ id: "jota", n: nombre, turno: "ambos", admin: true, rol: "admin" }], productos: [], pin: D.pin, avisos: D.avisos,
-      fijas: ejemplo().fijas, dias: {}, pases: [], faltantes: [], conteos: [], guia: 1 };
-    M.asegurar(D); guardar(); render(); toast("Listo. Empieza cargando tus productos en Conteo.");
+    const nombre = D.nombre || "Jota";
+    D = nueva(nombre, { pin: D.pin, guia: 1 });
+    M.asegurar(D); avisosPorDefecto(); guardar(); if (A.setAvisos) A.setAvisos(JSON.stringify(D.avisos)); render(); toast("Listo, todo en cero. Empieza cargando tus productos en Conteo.");
+  }
+
+  function bienvenida() {
+    st.fija = true;
+    abrirHoja(`<div style="display:flex;justify-content:center;margin:4px 0 6px">${CHISPA(84, true)}</div>
+      <h2 style="text-align:center">¡Hola! Soy Chispa</h2><p class="bajada" style="text-align:center">Vamos a dejar Project Mise lista para tu cocina. ¿Cómo te llamas?</p>
+      <input class="campo" id="bn" placeholder="Tu nombre" autocomplete="off" style="text-align:center;font-size:18px">
+      <p class="bajada" style="margin-top:10px;text-align:center">Vas a ser el administrador: tú cargas los productos, las tareas y el equipo.</p>
+      <button class="btn oro ancho" style="margin-top:6px" data-x="si">Empezar con mi cocina</button>
+      <button class="borrar" style="color:#BFB5AA" data-x="ej">Prefiero ver un ejemplo primero</button>`, (s) => {
+      const nombre = () => $("#bn", s).value.trim();
+      $('[data-x="si"]', s).onclick = () => {
+        const n = nombre(); if (!n) { toast("Escribe tu nombre"); return; }
+        D = nueva(n); M.asegurar(D); avisosPorDefecto(); guardar(); if (A.setAvisos) A.setAvisos(JSON.stringify(D.avisos));
+        st.fija = false; cerrarHoja(); render(); setTimeout(() => guia("inicio"), 400);
+      };
+      $('[data-x="ej"]', s).onclick = () => {
+        D = ejemplo(); const n = nombre(); if (n) { D.nombre = n; const yo = D.equipo.find((e) => e.admin); yo.n = n; }
+        D.ejemploElegido = true; M.asegurar(D); avisosPorDefecto(); guardar();
+        st.fija = false; cerrarHoja(); render(); setTimeout(() => guia("inicio"), 400);
+      };
+    });
   }
 
   function accion(act, el) {
@@ -688,7 +717,7 @@
         else if (k === "fijas") hojaFijas();
         else if (k === "nombre") hojaNombre();
         else if (k === "tour") guia("inicio");
-        else if (k === "vaciar") confirmar("¿Empezar con tu cocina?", "Se borran los productos, el equipo y los pases de ejemplo. Las tareas fijas quedan para que las ajustes.", "Borrar el ejemplo", vaciar);
+        else if (k === "vaciar") confirmar(D.ejemplo ? "¿Empezar con tu cocina?" : "¿Borrar todo?", D.ejemplo ? "Se borran todos los datos de ejemplo y la app queda vacía para cargar los tuyos." : "Se borran productos, tareas, equipo, pases y registros de este teléfono. No se puede deshacer.", D.ejemplo ? "Borrar el ejemplo" : "Borrar todo", vaciar);
         else if (k === "respaldo") copiar(JSON.stringify(D));
         else if (k === "actualizar") { st.buscando = true; toast("Buscando una versión nueva…"); A.checkUpdate(); }
         else if (k === "instalar") A.installUpdate();
@@ -728,11 +757,11 @@
   function avisosPorDefecto() {
     if (D.avisos) return;
     D.avisos = [
-      { id: uid(), hora: "11:00", tipo: "temp", t: "Temperaturas del turno mañana", b: "Anota cámaras, heladeras y freezer.", on: true },
-      { id: uid(), hora: "15:30", tipo: "pase", t: "Deja el pase antes de irte", b: "El turno noche lo lee apenas entra.", on: true },
-      { id: uid(), hora: "20:00", tipo: "temp", t: "Temperaturas del turno noche", b: "Anota cámaras, heladeras y freezer.", on: true },
-      { id: uid(), hora: "23:30", tipo: "conteo", t: "Conteo de cierre", b: "Cuenta las porciones de cada producción antes de cerrar.", on: true },
-      { id: uid(), hora: "23:50", tipo: "pase", t: "Deja el pase de turno", b: "Lo hecho, lo pendiente y los faltantes, para la mañana.", on: true },
+      { id: uid(), hora: "11:00", tipo: "temp", t: "Temperaturas del turno mañana", b: "Anota cámaras, heladeras y freezer.", on: false },
+      { id: uid(), hora: "15:30", tipo: "pase", t: "Deja el pase antes de irte", b: "El turno noche lo lee apenas entra.", on: false },
+      { id: uid(), hora: "20:00", tipo: "temp", t: "Temperaturas del turno noche", b: "Anota cámaras, heladeras y freezer.", on: false },
+      { id: uid(), hora: "23:30", tipo: "conteo", t: "Conteo de cierre", b: "Cuenta las porciones de cada producción antes de cerrar.", on: false },
+      { id: uid(), hora: "23:50", tipo: "pase", t: "Deja el pase de turno", b: "Lo hecho, lo pendiente y los faltantes, para la mañana.", on: false },
     ];
   }
   const TIPOS = [{ id: "temp", n: "Temperaturas" }, { id: "conteo", n: "Conteo" }, { id: "pase", n: "Pase de turno" }, { id: "libre", n: "Otro" }];
@@ -830,6 +859,9 @@
     const a = e.target.closest("#screen [data-act]"); if (a) { accion(a.dataset.act, a); }
   });
   $("#fab").onclick = hojaFaltante;
+  // con el teclado abierto, la barra de abajo se esconde para que no suba con él
+  document.addEventListener("focusin", (e) => { if (e.target.matches("input:not([type=checkbox]):not([type=file]), textarea")) document.body.classList.add("teclado"); });
+  document.addEventListener("focusout", () => setTimeout(() => { if (!document.activeElement || !document.activeElement.matches("input, textarea")) document.body.classList.remove("teclado"); }, 120));
   $("#scrim").onclick = cerrarHoja;
   window.__back = () => {
     const g = $("#guia"); if (g && g.classList.contains("on")) { cerrarGuia(); return true; }
@@ -860,6 +892,7 @@
   { const t = A.irA ? A.irA() : ""; if (t) setTimeout(() => irA(t), 50); }
   if (A.pendingApk) { const v = A.pendingApk(); if (v) st.apkNueva = v; }
   render();
-  if (!D.guia) setTimeout(() => guia("inicio"), 500);
+  if (D.bienvenida) setTimeout(bienvenida, 300);
+  else if (!D.guia) setTimeout(() => guia("inicio"), 500);
   if (A.webReady) A.webReady();
 })();

@@ -630,7 +630,7 @@ window.PASE_MODULOS = (P) => {
       return dias.map((d, i) => { const o = { AM: 0, PM: 0 }; D().equipo.forEach((e) => { const c = w[e.id][i]; if (c.t === "T" && !this.ausencia(e.id, d)) o[this.turnoDe(c)]++; }); return o; });
     },
     hoyFalta() {
-      if (!D().horarios) return null;
+      if (!D().horarios || D().equipo.length < 2) return null;
       const i = (new Date(Date.now() - 6 * 3600e3).getDay() + 6) % 7, c = this.cobertura(0)[i], m = this.H().min, t = P.turno();
       return c[t] < m[t] ? { t, hay: c[t], min: m[t] } : null;
     },

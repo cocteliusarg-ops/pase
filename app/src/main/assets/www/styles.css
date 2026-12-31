@@ -21,7 +21,7 @@
   --lavanda: #C8BFEF;
   --cielo: #A9D3EE;
   --limon: #EEE3A1;
-  --pie: 86px;
+  --pie: 66px;
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -38,8 +38,10 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .pad { padding: 0 18px; }
 
 /* ---------- barra inferior ---------- */
-.tabs { position: absolute; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); height: 66px; display: grid; grid-template-columns: 1fr 1fr 76px 1fr 1fr; align-items: center;
-  background: rgba(20, 18, 22, .94); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid var(--linea); border-radius: 22px; z-index: 20; }
+.tabs { position: absolute; left: 0; right: 0; bottom: 0; height: calc(66px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); display: grid; grid-template-columns: 1fr 1fr 76px 1fr 1fr; align-items: center;
+  background: #141216; border-top: 1px solid var(--linea); z-index: 20; }
+body.teclado .tabs { display: none; }
+body.teclado #screen { padding-bottom: 30px; }
 .tab { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; height: 100%; justify-content: center; color: var(--tenue); font-size: 11.5px; font-weight: 700; }
 .tab svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .tab.on { color: var(--oro-claro); }
@@ -144,7 +146,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .paso input { width: 52px; height: 38px; text-align: center; border-radius: 12px; background: var(--negro-2); border: 1px solid var(--linea); font-family: "Mono"; font-weight: 700; font-size: 16px; color: var(--blanco); outline: none; }
 .paso input:focus { border-color: var(--oro); }
 .paso input.cambio { border-color: var(--oro); color: var(--oro-claro); }
-.guardar-conteo { position: sticky; bottom: calc(var(--pie) + 22px); margin: 16px 18px 0; z-index: 5; }
+.guardar-conteo { position: sticky; bottom: calc(var(--pie) + 8px); margin: 16px 18px 0; z-index: 5; }
 
 /* pase de turno */
 .pase-doc { margin: 14px 18px 0; background: #FBF7EF; color: #1C1716; border-radius: 6px; padding: 18px 18px 22px; font-family: "Mono"; font-size: 13px; line-height: 1.55; position: relative; box-shadow: 0 14px 30px rgba(0,0,0,.45); }
@@ -216,12 +218,12 @@ textarea.campo { min-height: 96px; resize: vertical; }
 .segm button.on { background: var(--blanco); color: var(--negro); border-color: var(--blanco); }
 
 /* toast */
-.toast { position: absolute; left: 50%; bottom: calc(var(--pie) + 22px); transform: translate(-50%, 20px); z-index: 40; background: var(--blanco); color: var(--negro); font-weight: 800; font-size: 14px; padding: 11px 16px; border-radius: 14px; opacity: 0; pointer-events: none; transition: opacity .2s, transform .25s; max-width: calc(100% - 40px); text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+.toast { position: absolute; left: 50%; bottom: calc(var(--pie) + 8px); transform: translate(-50%, 20px); z-index: 40; background: var(--blanco); color: var(--negro); font-weight: 800; font-size: 14px; padding: 11px 16px; border-radius: 14px; opacity: 0; pointer-events: none; transition: opacity .2s, transform .25s; max-width: calc(100% - 40px); text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
 .toast.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 .toast button { margin-left: 10px; color: #A8261E; font-weight: 800; }
 
 /* Chispa, la guía */
-.guia { position: absolute; left: 12px; right: 12px; bottom: calc(var(--pie) + 22px + env(safe-area-inset-bottom)); z-index: 35; background: #FBF6EC; color: #1B1716; border-radius: 22px; padding: 16px 16px 14px; box-shadow: 0 18px 44px rgba(0,0,0,.65);
+.guia { position: absolute; left: 12px; right: 12px; bottom: calc(var(--pie) + 8px + env(safe-area-inset-bottom)); z-index: 35; background: #FBF6EC; color: #1B1716; border-radius: 22px; padding: 16px 16px 14px; box-shadow: 0 18px 44px rgba(0,0,0,.65);
   transform: translateY(20px); opacity: 0; pointer-events: none; transition: transform .3s cubic-bezier(.2, .9, .3, 1.2), opacity .25s; }
 .guia.on { transform: none; opacity: 1; pointer-events: auto; }
 .guia-fila { display: flex; gap: 12px; align-items: flex-start; }
