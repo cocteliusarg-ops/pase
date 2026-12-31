@@ -108,7 +108,8 @@
     });
     if (M) Object.entries(M.MODS).forEach(([k, m]) => { if (m.auto) m.auto().forEach((x) => out.push({ ...x, momento: "auto", auto: true, modulo: k })); });
     D.fijas.filter((x) => x.turno === "ambos" || x.turno === t).forEach((x) => out.push({ ...x }));
-    d.extras.filter((x) => x.turno === t).forEach((x) => out.push({ ...x, momento: "agregadas", sub: `La agregó ${x.de}` }));
+    d.extras.filter((x) => x.turno === t).forEach((x) => out.push({ ...x, extra: true, momento: x.origen ? "delpase" : "agregadas",
+      sub: x.origen === "pendiente" ? `Quedó del turno ${x.deTurno}${x.motivo ? " · " + x.motivo : ""}` : x.origen === "pase" ? `La dejó ${x.de} en el pase` : `La agregó ${x.de}` }));
     out.forEach((x) => { const h = d.hechas[x.id]; if (h && (!h.turno || h.turno === t)) x.hecha = h; });
     return out;
   }
@@ -201,6 +202,7 @@
     flecha: `<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>`,
     buscar: `<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>`,
     wa: `<svg viewBox="0 0 24 24"><path d="M4.5 19.5l1.2-3.6A7.8 7.8 0 1 1 8.4 18.6z"/><path d="M9 9.5c.3 2.4 2.1 4.3 4.6 4.8l1-1.1 1.6.8-.4 1.4c-3.6.2-7-3.1-6.8-6.8L10.4 8l.8 1.6z"/></svg>`,
+    lapiz: `<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>`,
     copiar: `<svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></svg>`,
   };
 
@@ -234,16 +236,15 @@
     }
     if (prev) {
       const leido = d.leido;
-      h += `<div class="mensaje"><small>Pase del turno ${prev.turno} · ${esc(prev.quien)} · ${hora(prev.ts)}</small>
-        <p>${esc(prev.nota || "Sin nota.")}</p>
-        <div class="pie-msg">${prev.pendientes.length ? `Dejó pendiente: ${esc(prev.pendientes.join(", "))}. ` : ""}${leido ? `Lo leyó ${esc(leido.quien)} a las ${hora(leido.ts)}.` : ""}</div>
-        ${leido ? "" : `<button class="btn blanco" style="margin-top:10px;height:42px;background:#1B1716;color:#F2DDAA" data-act="leido">Leído</button>`}</div>`;
+      h += `<div class="pase-doc recibido">${ticketPase(prev)}
+        <div class="corte"></div>${leido ? `<div class="l" style="color:#7B6E61">Lo leyó ${esc(leido.quien)} a las ${hora(leido.ts)}</div>` : `<button class="btn" style="width:100%;height:42px;background:#1B1716;color:#F2DDAA;font-family:inherit" data-act="leido">Leído</button>`}</div>`;
     }
     h += `<div class="tarjeta"><div class="avance"><div class="anillo"><svg viewBox="0 0 74 74"><circle class="fondo" cx="37" cy="37" r="${R}"/><circle class="lleno" cx="37" cy="37" r="${R}" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - pct)}"/></svg><b>${Math.round(pct * 100)}%</b></div>
       <div><h3>${hechas === ts.length && ts.length ? "Turno al día" : `Van ${hechas} de ${ts.length} tareas`}</h3>
       <div class="mini-stats"><span><b>${ts.filter((x) => x.auto && !x.hecha).length}</b> para producir</span><span><b>${act.length}</b> ${act.length === 1 ? "faltante" : "faltantes"}</span></div></div></div></div>`;
 
     const grupos = [
+      { id: "delpase", n: "Del pase anterior", items: ts.filter((x) => x.momento === "delpase") },
       { id: "auto", n: "Para producir y reponer", items: ts.filter((x) => x.momento === "auto") },
       ...MOMENTOS.map((m) => ({ id: m.id, n: m.n, items: ts.filter((x) => x.momento === m.id) })),
       { id: "agregadas", n: "Agregadas hoy", items: ts.filter((x) => x.momento === "agregadas") },
@@ -262,7 +263,39 @@
     const act = x.modulo ? `data-act="abrir-mod" data-k="${x.modulo}"` : `data-act="marcar" data-id="${esc(x.id)}"`;
     return `<button class="tarea${x.hecha ? " hecha" : ""}${x.auto ? " auto" : ""}" ${act}>
       <span class="caja">${ICO.check}</span><span class="tx"><b>${esc(x.n)}</b>${sub ? `<small>${sub}</small>` : ""}</span>
-      ${x.partida && x.partida !== "general" ? `<span class="etq" style="--c:${p.c}">${esc(p.n)}</span>` : ""}</button>`;
+      ${x.partida && x.partida !== "general" ? `<span class="etq" style="--c:${p.c}">${esc(p.n)}</span>` : ""}
+      ${!x.auto && !x.modulo && (x.extra ? puede("encargado") : puede("admin")) ? `<span class="lapiz" role="button" aria-label="Editar la tarea" data-act="editar-tarea" data-id="${esc(x.id)}">${ICO.lapiz}</span>` : ""}</button>`;
+  }
+
+  /** Corregir el texto, la partida o el momento de una tarea; también quitarla. */
+  function hojaEditarTarea(id, volver) {
+    const d = dia(hoyK());
+    const extra = d.extras.find((x) => x.id === id), fija = D.fijas.find((x) => x.id === id), t = extra || fija;
+    if (!t) return;
+    if (fija && !puede("admin")) { toast("Las tareas fijas las cambia el administrador"); return; }
+    let part = t.partida || "general", turno = t.turno, momento = t.momento;
+    abrirHoja(`<h2>Editar tarea</h2><p class="bajada">${fija ? "Es una tarea fija: el cambio vale para todos los días." : "Es una tarea de hoy."}</p>
+      <input class="campo" id="et" value="${esc(t.n)}" autocomplete="off">
+      <label class="lbl">Partida</label><div class="opciones">${PARTIDAS.map((p) => `<button class="chip${p.id === part ? " on" : ""}" data-pp="${p.id}" style="--c:${p.c}"><span class="pt"></span>${p.n}</button>`).join("")}</div>
+      ${fija ? `<label class="lbl">Turno</label><div class="opciones">${["AM", "PM", "ambos"].map((x) => `<button class="chip${x === turno ? " on" : ""}" data-ft="${x}">${x === "ambos" ? "Los dos turnos" : "Turno " + x}</button>`).join("")}</div>
+      <label class="lbl">Cuándo</label><div class="opciones">${MOMENTOS.map((m) => `<button class="chip${m.id === momento ? " on" : ""}" data-fm="${m.id}">${m.n}</button>`).join("")}</div>` : ""}
+      <div class="botones"><button class="btn" data-x="no">Cancelar</button><button class="btn oro" data-x="si">Guardar</button></div>
+      <button class="borrar" data-x="del">Quitar esta tarea</button>`, (s) => {
+      const elegir = (attr, set) => $$(`[${attr}]`, s).forEach((b) => b.onclick = () => { set(b.getAttribute(attr)); $$(`[${attr}]`, s).forEach((y) => y.classList.toggle("on", y === b)); });
+      elegir("data-pp", (v) => { part = v; }); elegir("data-ft", (v) => { turno = v; }); elegir("data-fm", (v) => { momento = v; });
+      const salir = () => { cerrarHoja(); refrescar(); if (volver) setTimeout(volver, 350); };
+      $('[data-x="no"]', s).onclick = salir;
+      $('[data-x="si"]', s).onclick = () => {
+        const n = $("#et", s).value.trim(); if (!n) { toast("La tarea no puede quedar vacía"); return; }
+        Object.assign(t, { n, partida: part }, fija ? { turno, momento } : {});
+        guardar(); salir(); toast("Tarea corregida");
+      };
+      $('[data-x="del"]', s).onclick = () => {
+        if (extra) { const i = d.extras.indexOf(extra); d.extras.splice(i, 1); delete d.hechas[id]; guardar(); salir(); toast("Tarea quitada", () => { d.extras.splice(i, 0, extra); guardar(); refrescar(); }); }
+        else { const i = D.fijas.indexOf(fija); D.fijas.splice(i, 1); guardar(); salir(); toast("Tarea fija quitada", () => { D.fijas.splice(i, 0, fija); guardar(); refrescar(); }); }
+      };
+      setTimeout(() => { const i = $("#et", s); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 300);
+    });
   }
 
   // ---------------- pantalla: Conteo ----------------
@@ -292,6 +325,46 @@
   }
 
   // ---------------- pantalla: Pase ----------------
+  /** Turno que recibe el pase: de AM pasa a PM del mismo día; de PM, a AM del día siguiente. */
+  function sigTurno() {
+    if (st.turno === "AM") return { k: hoyK(), t: "PM" };
+    const [y, m, d] = hoyK().split("-").map(Number), f = new Date(y, m - 1, d + 1);
+    return { k: `${f.getFullYear()}-${pad(f.getMonth() + 1)}-${pad(f.getDate())}`, t: "AM" };
+  }
+  function borradorPase() { const d = dia(hoyK()); d.pb = d.pb || {}; return (d.pb[st.turno] = d.pb[st.turno] || { motivos: {}, dejar: [] }); }
+
+  /** La comanda del pase, igual en Pase, en Turno y en los pases anteriores. */
+  function ticketPase(p, vivo) {
+    const pend = p.pend || (p.pendientes || []).map((n) => ({ n }));
+    const falt = p.falt || (p.faltantes || []).map((n) => ({ n, e: "se acabó" }));
+    const hl = p.hechasL;
+    let h = `<h4>PASE DE TURNO ${p.turno}</h4><div class="sub">${fechaLarga(p.dia)} · ${vivo ? "lo deja" : "lo dejó"} ${esc(p.quien)}${vivo ? "" : " · " + hora(p.ts)}</div>
+      <div class="corte"></div><div class="t">HECHO ${hl ? hl.length : p.hechas}/${p.total}</div>`;
+    if (hl) h += hl.map((t) => `<div class="l verde">✓ ${esc(t.n)} <span style="color:#7B6E61">· ${esc(t.quien)}</span></div>`).join("") || `<div class="l">Nada marcado todavía.</div>`;
+    if (pend.length) h += `<div class="corte"></div><div class="t">PENDIENTE</div>${vivo ? `<div class="nota-t">Pasan solas al turno ${sigTurno().t}. Toca una para dejar el motivo.</div>` : ""}` +
+      pend.map((t) => vivo
+        ? `<button class="l pend" data-act="motivo" data-id="${esc(t.id)}">○ ${esc(t.n)}${t.motivo ? `<span class="mot">↳ ${esc(t.motivo)}</span>` : `<span class="mas-mot">+ motivo</span>`}</button>`
+        : `<div class="l">○ ${esc(t.n)}${t.motivo ? `<span class="mot">↳ ${esc(t.motivo)}</span>` : ""}</div>`).join("");
+    const dej = p.dejadas || [];
+    if (dej.length || vivo) h += `<div class="corte"></div><div class="t">PARA EL TURNO QUE ENTRA</div>` + dej.map((t) => vivo
+      ? `<div class="l fila-dej">+ ${esc(t.n)}<button data-act="quitar-dejar" data-id="${esc(t.id)}" aria-label="Quitar">✕</button></div>`
+      : `<div class="l">+ ${esc(t.n || t)}</div>`).join("") + (vivo ? `<button class="l agregar-comanda" data-act="dejar">+ Agregar a la comanda</button>` : "");
+    if (falt.length) h += `<div class="corte"></div><div class="t rojo">FALTANTES</div>${falt.map((f) => `<div class="l rojo">● ${esc(f.n)} · ${esc(f.e)}</div>`).join("")}`;
+    if ((p.avisos || []).length) h += `<div class="corte"></div><div class="t">AVISOS</div>${p.avisos.map((n) => `<div class="l">! ${esc(n)}</div>`).join("")}`;
+    if ((p.bajos || []).length) h += `<div class="corte"></div><div class="t">BAJO EL MÍNIMO</div>${p.bajos.map((b) => `<div class="l">${esc(b)}</div>`).join("")}`;
+    if (!vivo && p.nota) h += `<div class="corte"></div><div class="t">NOTA</div><div class="l" style="white-space:pre-wrap">${esc(p.nota)}</div>`;
+    return h;
+  }
+
+  /** Todo lo del pase en vivo, con la forma en que se guarda. */
+  function registroPase(nota) {
+    const x = datosPase(), pb = borradorPase();
+    return { dia: hoyK(), turno: st.turno, quien: D.quien, ts: Date.now(), nota: (nota || "").trim(), total: x.total, hechas: x.hechas.length,
+      hechasL: x.hechas.map((t) => ({ n: t.n, quien: t.hecha.quien })), pend: x.pendientes.map((t) => ({ id: t.id, n: t.n, motivo: pb.motivos[t.id] || "" })),
+      dejadas: pb.dejar.map((t) => ({ id: t.id, n: t.n })), falt: x.faltantes.map((f) => ({ n: f.n, e: f.resuelto ? "repuesto" : f.nivel === "agotado" ? "se acabó" : "queda poco" })),
+      avisos: tareasDelTurno().filter((t) => t.modulo).map((t) => t.n), bajos: x.bajos.map((p) => `${p.n}: ${p.actual} de ${p.min} ${p.u}`) };
+  }
+
   function datosPase() {
     const ts = tareasDelTurno();
     return {
@@ -307,28 +380,23 @@
     const l = [`*PASE DE TURNO ${st.turno} · ${fechaLarga(k)}*`, `Lo deja: ${D.quien} · ${hora(Date.now())}`, ""];
     l.push(`✅ *Hecho (${x.hechas.length} de ${x.total})*`);
     x.hechas.forEach((t) => l.push(`• ${t.n} (${t.hecha.quien})`));
-    if (x.pendientes.length) { l.push("", "⏳ *Quedó pendiente*"); x.pendientes.forEach((t) => l.push(`• ${t.n}`)); }
+    const pb = borradorPase();
+    if (x.pendientes.length) { l.push("", "⏳ *Quedó pendiente*"); x.pendientes.forEach((t) => l.push(`• ${t.n}${pb.motivos[t.id] ? ` (${pb.motivos[t.id]})` : ""}`)); }
+    if (pb.dejar.length) { l.push("", "➕ *Para el turno que entra*"); pb.dejar.forEach((t) => l.push(`• ${t.n}`)); }
     if (x.faltantes.length) { l.push("", "🔴 *Faltantes del servicio*"); x.faltantes.forEach((f) => l.push(`• ${f.n}: ${f.resuelto ? "repuesto" : f.nivel === "agotado" ? "se acabó" : "queda poco"}`)); }
     if (x.bajos.length) { l.push("", "📦 *Bajo el mínimo*"); x.bajos.forEach((p) => l.push(`• ${p.n}: ${p.actual} de ${p.min} ${p.u}`)); }
     const avisos = tareasDelTurno().filter((t) => t.modulo);
     if (avisos.length) { l.push("", "⚠️ *Avisos*"); avisos.forEach((t) => l.push(`• ${t.n}: ${t.sub}`)); }
-    if (nota && nota.trim()) l.push("", "📝 *Para el turno que entra*", nota.trim());
+    if (nota && nota.trim()) l.push("", "📝 *Nota*", nota.trim());
     return l.join("\n");
   }
   function vistaPase() {
     const x = datosPase(), k = hoyK();
     const ya = D.pases.find((p) => p.dia === k && p.turno === st.turno);
     let h = cabeza("Pase de turno", `${fechaLarga(k)} · turno ${st.turno}`, "pase") + barraQuien();
-    h += `<div class="pase-doc"><h4>PASE DE TURNO ${st.turno}</h4><div class="sub">${fechaLarga(k)} · lo deja ${esc(D.quien)}</div>
-      <div class="corte"></div><div class="t">HECHO ${x.hechas.length}/${x.total}</div>
-      ${x.hechas.map((t) => `<div class="l verde">✓ ${esc(t.n)} <span style="color:#7B6E61">· ${esc(t.hecha.quien)}</span></div>`).join("") || `<div class="l">Nada marcado todavía.</div>`}
-      ${x.pendientes.length ? `<div class="corte"></div><div class="t">PENDIENTE</div>${x.pendientes.map((t) => `<div class="l">○ ${esc(t.n)}</div>`).join("")}` : ""}
-      ${x.faltantes.length ? `<div class="corte"></div><div class="t rojo">FALTANTES</div>${x.faltantes.map((f) => `<div class="l rojo">● ${esc(f.n)} · ${f.resuelto ? "repuesto" : f.nivel === "agotado" ? "se acabó" : "queda poco"}</div>`).join("")}` : ""}
-      ${tareasDelTurno().some((t) => t.modulo) ? `<div class="corte"></div><div class="t">AVISOS</div>${tareasDelTurno().filter((t) => t.modulo).map((t) => `<div class="l">! ${esc(t.n)}</div>`).join("")}` : ""}
-      ${x.bajos.length ? `<div class="corte"></div><div class="t">BAJO EL MÍNIMO</div>${x.bajos.map((p) => `<div class="l">${esc(p.n)}: <b>${p.actual}</b> de ${p.min} ${esc(p.u)}</div>`).join("")}` : ""}
-    </div>`;
-    h += `<div class="sec" style="margin-top:28px"><h2>Para el turno que entra</h2></div>
-      <div class="pad"><textarea class="campo" id="nota" placeholder="Ej.: la freidora 2 tarda en calentar, quedó poca bolognesa, llegó el pedido del jueves.">${esc(st.nota != null ? st.nota : ya ? ya.nota : "")}</textarea></div>
+    h += `<div class="pase-doc">${ticketPase(registroPase(), true)}</div>`;
+    h += `<div class="sec" style="margin-top:28px"><h2>Nota del pase</h2><span>opcional</span></div>
+      <div class="pad"><textarea class="campo" id="nota" placeholder="Algo más que contar. Ej.: la freidora 2 tarda en calentar, llegó el pedido del jueves.">${esc(st.nota != null ? st.nota : ya ? ya.nota : "")}</textarea></div>
       <div class="dos-btn"><button class="btn" data-act="copiar">${ICO.copiar}Copiar</button><button class="btn" data-act="whatsapp">${ICO.wa}WhatsApp</button></div>
       <div class="pad" style="margin-top:10px"><button class="btn oro ancho" data-act="guardar-pase">${ya ? "Actualizar el pase" : "Guardar y dejar el pase"}</button></div>`;
     const hist = D.pases.slice().sort((a, b) => b.ts - a.ts).slice(0, 10);
@@ -542,15 +610,53 @@
 
   function guardarPase() {
     const nota = ($("#nota") || {}).value || "";
-    const x = datosPase(), k = hoyK();
-    const datos = { dia: k, turno: st.turno, quien: D.quien, ts: Date.now(), nota: nota.trim(), hechas: x.hechas.length, total: x.total,
-      pendientes: x.pendientes.map((t) => t.n), faltantes: x.faltantes.filter((f) => !f.resuelto).map((f) => f.n), bajos: x.bajos.map((p) => `${p.n}: ${p.actual} de ${p.min}`), texto: textoPase(nota) };
+    const x = datosPase(), k = hoyK(), r = registroPase(nota), sig = sigTurno(), ds = dia(sig.k);
     const ya = D.pases.find((p) => p.dia === k && p.turno === st.turno);
+    // si se actualiza el pase, se sacan las tareas que dejó la vez anterior y que nadie marcó
+    if (ya && ya.llevadas) ds.extras = ds.extras.filter((e) => !ya.llevadas.includes(e.id) || ds.hechas[e.id]);
+    const lleva = [];
+    r.pend.forEach((t) => {
+      const orig = x.pendientes.find((y) => y.id === t.id) || {};
+      const fija = D.fijas.find((f) => f.id === t.id);
+      if (fija && (fija.turno === "ambos" || fija.turno === sig.t)) return; // ya le aparece sola
+      lleva.push({ id: uid(), n: t.n, turno: sig.t, partida: orig.partida || "general", de: D.quien, ts: Date.now(), origen: "pendiente", deTurno: st.turno, motivo: t.motivo });
+    });
+    borradorPase().dejar.forEach((t) => lleva.push({ id: uid(), n: t.n, turno: sig.t, partida: t.partida || "general", de: D.quien, ts: Date.now(), origen: "pase", deTurno: st.turno }));
+    ds.extras.push(...lleva);
+    const datos = { ...r, pendientes: r.pend.map((t) => t.n), faltantes: x.faltantes.filter((f) => !f.resuelto).map((f) => f.n), texto: textoPase(nota), llevadas: lleva.map((e) => e.id), sig: sig.k };
     if (ya) Object.assign(ya, datos); else D.pases.push({ id: uid(), ...datos });
     if (D.pases.length > 400) D.pases = D.pases.slice(-400);
     const fija = D.fijas.find((t) => t.pase && (t.turno === "ambos" || t.turno === st.turno));
     if (fija) dia(k).hechas[fija.id] = { quien: D.quien, ts: Date.now(), turno: st.turno };
-    st.nota = null; guardar(); refrescar(); toast("Pase guardado. El turno que entra lo ve al abrir la app.");
+    st.nota = null; guardar(); refrescar(); toast(lleva.length ? `Pase guardado. ${lleva.length} ${lleva.length === 1 ? "tarea pasó" : "tareas pasaron"} al turno ${sig.t}.` : "Pase guardado. El turno que entra lo ve al abrir la app.");
+  }
+
+  const MOTIVOS = ["Faltó mercadería", "No dio el tiempo", "Faltó personal", "Entró congelado", "Se rompió un equipo"];
+  function hojaMotivo(id) {
+    const pb = borradorPase(), t = datosPase().pendientes.find((y) => y.id === id); if (!t) return;
+    abrirHoja(`<h2>¿Por qué no se hizo?</h2><p class="bajada">${esc(t.n)}. El motivo sale en la comanda y en la tarea del turno que entra.</p>
+      <div class="opciones">${MOTIVOS.map((m) => `<button class="chip" data-m="${m}">${m}</button>`).join("")}</div>
+      <input class="campo" id="mt" style="margin-top:12px" value="${esc(pb.motivos[id] || "")}" placeholder="Ej.: no hay suficiente carne picada" autocomplete="off">
+      <div class="botones"><button class="btn" data-x="no">${pb.motivos[id] ? "Quitar el motivo" : "Cancelar"}</button><button class="btn oro" data-x="si">Guardar</button></div>`, (s) => {
+      $$("[data-m]", s).forEach((b) => b.onclick = () => { const i = $("#mt", s); i.value = b.dataset.m + (i.value && !MOTIVOS.includes(i.value) ? ": " + i.value : ""); i.focus(); });
+      $('[data-x="no"]', s).onclick = () => { delete pb.motivos[id]; guardar(); cerrarHoja(); refrescar(); };
+      $('[data-x="si"]', s).onclick = () => { const v = $("#mt", s).value.trim(); if (v) pb.motivos[id] = v; else delete pb.motivos[id]; guardar(); cerrarHoja(); refrescar(); };
+    });
+  }
+  function hojaDejar() {
+    let part = "general"; const sig = sigTurno();
+    abrirHoja(`<h2>Agregar a la comanda</h2><p class="bajada">Le aparece al turno ${sig.t} como tarea para marcar.</p>
+      <input class="campo" id="dn" placeholder="Ej.: Hacer salsa blanca, se terminó" autocomplete="off">
+      <label class="lbl">Partida</label><div class="opciones">${PARTIDAS.map((p) => `<button class="chip${p.id === part ? " on" : ""}" data-pp="${p.id}" style="--c:${p.c}"><span class="pt"></span>${p.n}</button>`).join("")}</div>
+      <div class="botones"><button class="btn" data-x="no">Cancelar</button><button class="btn oro" data-x="si">Agregar</button></div>`, (s) => {
+      $$("[data-pp]", s).forEach((b) => b.onclick = () => { part = b.dataset.pp; $$("[data-pp]", s).forEach((x) => x.classList.toggle("on", x === b)); });
+      $('[data-x="no"]', s).onclick = cerrarHoja;
+      $('[data-x="si"]', s).onclick = () => {
+        const n = $("#dn", s).value.trim(); if (!n) { toast("Escribe la tarea"); return; }
+        borradorPase().dejar.push({ id: uid(), n, partida: part }); guardar(); cerrarHoja(); refrescar(); toast("Sumada a la comanda");
+      };
+      setTimeout(() => $("#dn", s).focus(), 300);
+    });
   }
 
   function compartir(texto) {
@@ -587,7 +693,7 @@
     let turno = "AM", momento = "apertura";
     const pintar = () => MOMENTOS.map((m) => {
       const xs = D.fijas.filter((x) => x.momento === m.id);
-      return `<label class="lbl">${m.n}</label><div class="lista" style="margin:0">${xs.map((x) => `<div class="ajuste"><span class="tx"><b>${esc(x.n)}</b><small>${x.turno === "ambos" ? "Los dos turnos" : "Turno " + x.turno} · ${partida(x.partida).n}</small></span><button class="mini-btn" style="background:transparent;color:#FF8F84" data-del="${x.id}">Quitar</button></div>`).join("") || `<div class="ajuste"><span class="tx"><small>Sin tareas</small></span></div>`}</div>`;
+      return `<label class="lbl">${m.n}</label><div class="lista" style="margin:0">${xs.map((x) => `<div class="ajuste"><span class="tx"><b>${esc(x.n)}</b><small>${x.turno === "ambos" ? "Los dos turnos" : "Turno " + x.turno} · ${partida(x.partida).n}</small></span><button class="mini-btn" style="background:#241F26;color:#F8F4EC" data-ed="${x.id}">Editar</button><button class="mini-btn" style="background:transparent;color:#FF8F84" data-del="${x.id}">Quitar</button></div>`).join("") || `<div class="ajuste"><span class="tx"><small>Sin tareas</small></span></div>`}</div>`;
     }).join("");
     abrirHoja(`<h2>Tareas fijas</h2><p class="bajada">Aparecen todos los días en su turno. Así nada depende de que alguien se acuerde.</p>
       <div id="fx">${pintar()}</div>
@@ -595,7 +701,10 @@
       <div class="opciones" style="margin-top:10px">${["AM", "PM", "ambos"].map((t) => `<button class="chip${t === turno ? " on" : ""}" data-ft="${t}">${t === "ambos" ? "Los dos turnos" : "Turno " + t}</button>`).join("")}</div>
       <div class="opciones" style="margin-top:8px">${MOMENTOS.map((m) => `<button class="chip${m.id === momento ? " on" : ""}" data-fm="${m.id}">${m.n}</button>`).join("")}</div>
       <div class="botones"><button class="btn" data-x="ok">Listo</button><button class="btn oro" data-x="add">Agregar</button></div>`, (s) => {
-      const enlazar = () => $$("[data-del]", s).forEach((b) => b.onclick = () => { D.fijas = D.fijas.filter((x) => x.id !== b.dataset.del); guardar(); $("#fx", s).innerHTML = pintar(); enlazar(); });
+      const enlazar = () => {
+        $$("[data-del]", s).forEach((b) => b.onclick = () => { D.fijas = D.fijas.filter((x) => x.id !== b.dataset.del); guardar(); $("#fx", s).innerHTML = pintar(); enlazar(); });
+        $$("[data-ed]", s).forEach((b) => b.onclick = () => hojaEditarTarea(b.dataset.ed, hojaFijas));
+      };
       enlazar();
       $$("[data-ft]", s).forEach((b) => b.onclick = () => { turno = b.dataset.ft; $$("[data-ft]", s).forEach((x) => x.classList.toggle("on", x === b)); });
       $$("[data-fm]", s).forEach((b) => b.onclick = () => { momento = b.dataset.fm; $$("[data-fm]", s).forEach((x) => x.classList.toggle("on", x === b)); });
@@ -664,6 +773,7 @@
       case "pase": ir("pase"); break;
       case "turno": st.turno = el.dataset.t; refrescar(); break;
       case "marcar": marcar(id); break;
+      case "editar-tarea": hojaEditarTarea(id); break;
       case "repuesto": {
         const f = D.faltantes.find((x) => x.id === id); f.resuelto = { quien: D.quien, ts: Date.now() };
         guardar(); refrescar(); toast(`${f.n}: repuesto`, () => { delete f.resuelto; guardar(); refrescar(); });
@@ -682,12 +792,15 @@
       case "copiar": copiar(textoPase(($("#nota") || {}).value)); break;
       case "whatsapp": compartir(textoPase(($("#nota") || {}).value)); break;
       case "guardar-pase": guardarPase(); break;
+      case "motivo": hojaMotivo(id); break;
+      case "dejar": hojaDejar(); break;
+      case "quitar-dejar": { const pb = borradorPase(); pb.dejar = pb.dejar.filter((t) => t.id !== id); guardar(); refrescar(); break; }
       case "ver-pase": {
         const p = D.pases.find((x) => x.id === id);
         const tx = p.texto || [`PASE DE TURNO ${p.turno} · ${fechaLarga(p.dia)}`, `Lo dejó: ${p.quien} · ${hora(p.ts)}`, `Hecho: ${p.hechas} de ${p.total}`,
           p.pendientes.length ? `Pendiente: ${p.pendientes.join(", ")}` : "", p.faltantes.length ? `Faltantes: ${p.faltantes.join(", ")}` : "", p.bajos.length ? `Bajo el mínimo: ${p.bajos.join(", ")}` : "", p.nota ? `Nota: ${p.nota}` : ""].filter(Boolean).join("\n");
         abrirHoja(`<h2>Turno ${p.turno} · ${fechaCorta(p.dia)}</h2><p class="bajada">Lo dejó ${esc(p.quien)} a las ${hora(p.ts)}</p>
-          <div class="pase-doc" style="margin:0 0 18px;white-space:pre-wrap">${esc(tx.replace(/\*/g, ""))}</div>
+          ${p.hechasL ? `<div class="pase-doc" style="margin:0 0 18px">${ticketPase(p)}</div>` : `<div class="pase-doc" style="margin:0 0 18px;white-space:pre-wrap">${esc(tx.replace(/\*/g, ""))}</div>`}
           <div class="botones"><button class="btn" data-x="c">${ICO.copiar}Copiar</button><button class="btn oro" data-x="w">${ICO.wa}WhatsApp</button></div>`, (s) => {
           $('[data-x="c"]', s).onclick = () => copiar(tx); $('[data-x="w"]', s).onclick = () => compartir(tx);
         });
