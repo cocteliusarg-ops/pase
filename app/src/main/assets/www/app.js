@@ -119,21 +119,9 @@
   }
 
   // ---------------- Chispa ----------------
-  const CHISPA = (tam = 40, vive = false) => `<svg viewBox="0 0 64 76" width="${tam}" height="${Math.round(tam * 76 / 64)}" aria-hidden="true">
-    <defs><linearGradient id="cf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F8D98B"/><stop offset=".45" stop-color="#EE8A3C"/><stop offset="1" stop-color="#D23A30"/></linearGradient>
-    <linearGradient id="ci" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF4CF"/><stop offset="1" stop-color="#F6C25B"/></linearGradient></defs>
-    <g class="${vive ? "chispa-vive" : ""}">
-      <path d="M32 14c9 8 22 17 22 36 0 13-10 23-22 23S10 63 10 50c0-9 4-15 9-20-1 4 0 7 2 8 1-10 5-17 11-24z" fill="url(#cf)"/>
-      <path d="M54 44c3-4 3-9 1-13 4 4 5 10 2 15z" fill="#EE8A3C" opacity=".8"/>
-      <path d="M32 44c3 4 9 6 9 13 0 5-4 8-9 8s-9-3-9-8c0-4 2-6 3-7 .5 2 1.5 3 3 3.5-.5-4 1-7 3-9.5z" fill="url(#ci)" opacity=".85"/>
-      <path d="M20 22c-6-1-8.5-6-6-10 2.3-3.6 7-3.6 9.3-1.6 1.2-4.4 5.2-6.6 8.7-6.6s7.5 2.2 8.7 6.6c2.3-2 7-2 9.3 1.6 2.5 4 0 9-6 10z" fill="#FFFFFF"/>
-      <rect x="19" y="19.5" width="26" height="6" rx="2.5" fill="#F3ECDF"/>
-      <rect x="19" y="21.3" width="26" height="2.2" fill="#CFA75E"/>
-      <ellipse cx="25" cy="45" rx="3.2" ry="4" fill="#1B1716"/><ellipse cx="39" cy="45" rx="3.2" ry="4" fill="#1B1716"/>
-      <circle cx="26.2" cy="43.5" r="1.2" fill="#fff"/><circle cx="40.2" cy="43.5" r="1.2" fill="#fff"/>
-      <ellipse cx="20" cy="51" rx="3.4" ry="2.1" fill="#F6A6B2" opacity=".9"/><ellipse cx="44" cy="51" rx="3.4" ry="2.1" fill="#F6A6B2" opacity=".9"/>
-      <path d="M28.3 51.5c2.1 2.4 5.3 2.4 7.4 0" stroke="#1B1716" stroke-width="2" fill="none" stroke-linecap="round"/>
-    </g></svg>`;
+  const CHISPA = (tam = 40, vive = false) => tam <= 50
+    ? `<img src="img/chispa-cara.webp" alt="" width="${tam}" height="${tam}" style="object-fit:contain">`
+    : `<img src="img/chispa.webp" alt="" class="${vive ? "chispa-vive" : ""}" style="width:${tam}px;height:auto">`;
 
   const GUIA = {
     inicio: [
@@ -644,7 +632,7 @@
 
   function bienvenida() {
     st.fija = true;
-    abrirHoja(`<div style="display:flex;justify-content:center;margin:4px 0 6px">${CHISPA(84, true)}</div>
+    abrirHoja(`<div style="display:flex;justify-content:center;margin:4px 0 6px">${CHISPA(140, true)}</div>
       <h2 style="text-align:center">¡Hola! Soy Chispa</h2><p class="bajada" style="text-align:center">Vamos a dejar Project Mise lista para tu cocina. ¿Cómo te llamas?</p>
       <input class="campo" id="bn" placeholder="Tu nombre" autocomplete="off" style="text-align:center;font-size:18px">
       <p class="bajada" style="margin-top:10px;text-align:center">Vas a ser el administrador: tú cargas los productos, las tareas y el equipo.</p>
