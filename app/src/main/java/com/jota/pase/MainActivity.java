@@ -254,6 +254,16 @@ public class MainActivity extends Activity {
         });
     }
 
+    void compartirImagen() {
+        main.post(() -> {
+            Intent i = new Intent(Intent.ACTION_SEND).setType("image/png")
+                    .putExtra(Intent.EXTRA_STREAM, ImagenProvider.IMAGEN)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            i.setClipData(android.content.ClipData.newRawUri("horarios", ImagenProvider.IMAGEN));
+            startActivity(Intent.createChooser(i, "Compartir los horarios").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+        });
+    }
+
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);

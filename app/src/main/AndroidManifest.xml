@@ -42,6 +42,12 @@
 
         <receiver android:name=".Updater$InstallResult" android:exported="false" />
 
+        <provider
+            android:name=".ImagenProvider"
+            android:authorities="com.jota.pase.imagenes"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
         <receiver android:name=".Avisos" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

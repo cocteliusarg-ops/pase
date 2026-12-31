@@ -170,6 +170,7 @@
     if (M) {
       const v = M.MODS.vencimientos.auto().length; if (v) out.push({ t: v === 1 ? "Algo vence hoy" : `${v} cosas vencen hoy o ya vencieron`, p: "Úsalas primero o tíralas y anota la merma. Están en Vencimientos.", b: "Ver vencimientos", act: "mod:vencimientos" });
       const tf = M.MODS.temperaturas.faltan().length; if (tf) out.push({ t: "Faltan temperaturas", p: `Quedan ${tf} ${tf === 1 ? "equipo" : "equipos"} sin anotar en este turno. Es un minuto y deja todo registrado.`, b: "Anotar ahora", act: "mod:temperaturas" });
+      const hf = M.MODS.horarios.hoyFalta(); if (hf) out.push({ t: `El turno ${hf.t} queda corto hoy`, p: `Según los horarios hay ${hf.hay} de las ${hf.min} personas que necesitas. Revisa la semana en Horarios.`, b: "Ver horarios", act: "mod:horarios" });
       const ac = M.MODS.aceite.vencidas().length; if (ac) out.push({ t: "Toca cambiar aceite", p: `${M.MODS.aceite.vencidas().map((f) => f.n).join(", ")}. El aceite gastado arruina la fritura y la freidora.`, b: "Ir a Aceite", act: "mod:aceite" });
     }
     const bajos = D.productos.filter((p) => p.actual < p.min).length;
@@ -820,6 +821,7 @@
     esc, uid, hora, pad, hace, diaDe, hoyK: () => hoyK(), turno: () => st.turno, quien: () => D.quien, puede: (n) => puede(n),
     partidas: PARTIDAS, partida, compartir: (t) => compartir(t), copiar: (t) => copiar(t), ICO, vib: (m) => vib(m),
     imprimir: A.imprimir ? (h, n) => A.imprimir(h, n) : null,
+    compartirImagen: A.compartirImagen ? (u) => A.compartirImagen(u) : null,
   };
 
   // ---------------- arranque ----------------

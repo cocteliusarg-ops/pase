@@ -65,6 +65,19 @@ final class Bridge {
         try { Avisos.mostrar(act, new org.json.JSONObject(json).put("tipo", "libre"), 99); } catch (Exception ignored) {}
     }
     @JavascriptInterface public void imprimir(String html, String nombre) { act.imprimir(html, nombre == null ? "Project Mise" : nombre); }
+    /** Recibe una imagen como data:image/png;base64,... y abre el menú de compartir. */
+    @JavascriptInterface
+    public void compartirImagen(String dataUrl) {
+        try {
+            int coma = dataUrl == null ? -1 : dataUrl.indexOf(',');
+            if (coma < 0 || !dataUrl.startsWith("data:image/png;base64")) return;
+            byte[] b = android.util.Base64.decode(dataUrl.substring(coma + 1), android.util.Base64.DEFAULT);
+            if (b.length > 15_000_000) return;
+            try (FileOutputStream o = new FileOutputStream(ImagenProvider.archivo(act))) { o.write(b); }
+            act.compartirImagen();
+        } catch (Exception e) { act.toast("No pude preparar la imagen"); }
+    }
+
     @JavascriptInterface public String irA() { String t = act.irA; act.irA = ""; return t; }
 
     @JavascriptInterface public void vibrate(double ms) {
