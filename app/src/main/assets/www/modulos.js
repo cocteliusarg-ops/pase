@@ -669,22 +669,30 @@ window.PASE_MODULOS = (P) => {
       h += `<div class="dos-btn"><button class="btn" data-act="m:imagen">Compartir imagen</button><button class="btn" data-act="m:wa">${P.ICO.wa}Como texto</button></div>`;
       return h;
     },
-    texto() {
+    /** Quiénes salen en la grilla de un turno: los que son de ese turno o trabajan en él algún día de la semana. */
+    gente(t) {
+      const w = this.semana();
+      return !t ? D().equipo : D().equipo.filter((e) => e.turno === t || w[e.id].some((c) => c.t === "T" && this.turnoDe(c) === t));
+    },
+    /** Lo que dice la celda de un día: si trabaja en el otro turno, queda en blanco. */
+    celdaTx(c, a, t) { return a ? "No está" : c.t === "F" ? "Franco" : t && this.turnoDe(c) !== t ? "" : `${corto(c.e)} a ${corto(c.s)}`; },
+    nombreT(t) { return t === "AM" ? "turno mañana (AM)" : t === "PM" ? "turno noche (PM)" : ""; },
+    texto(t) {
       const lun = lunesDe(this.off), dias = diasDe(lun), w = this.semana();
-      const l = [`*HORARIOS · semana del ${fecha(lun.getTime())}*`];
+      const l = [`*HORARIOS${t ? " · " + this.nombreT(t).toUpperCase() : ""} · semana del ${fecha(lun.getTime())}*`];
       dias.forEach((d, i) => {
-        l.push("", `*${DIAS_L[d.getDay()]} ${d.getDate()}*`);
-        D().equipo.forEach((e) => { const c = w[e.id][i], a = this.ausencia(e.id, d); l.push(`• ${e.n}: ${a ? "no está" : c.t === "F" ? "franco" : `${c.e} a ${c.s}`}`); });
+        const filas = this.gente(t).map((e) => { const c = w[e.id][i], a = this.ausencia(e.id, d), tx = this.celdaTx(c, a, t); return tx ? `• ${e.n}: ${tx.toLowerCase()}` : ""; }).filter(Boolean);
+        if (filas.length) l.push("", `*${DIAS_L[d.getDay()]} ${d.getDate()}*`, ...filas);
       });
       return l.join("\n");
     },
-    imagen() {
-      const lun = lunesDe(this.off), dias = diasDe(lun), w = this.semana(), eq = D().equipo;
+    imagen(t) {
+      const lun = lunesDe(this.off), dias = diasDe(lun), w = this.semana(), eq = this.gente(t);
       const W = 1280, fila0 = 170, alto = 74, H = fila0 + alto * (eq.length + 1) + 90;
       const c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d");
       g.fillStyle = "#0C0B0D"; g.fillRect(0, 0, W, H);
       g.fillStyle = "#CFA75E"; g.font = "800 24px Archivo, sans-serif"; g.fillText("PROJECT MISE", 48, 62);
-      g.fillStyle = "#F8F4EC"; g.font = "800 46px Archivo, sans-serif"; g.fillText(`Horarios · semana del ${fecha(lun.getTime())}`, 48, 118);
+      g.fillStyle = "#F8F4EC"; g.font = "800 46px Archivo, sans-serif"; g.fillText(`Horarios${t ? " " + this.nombreT(t) : ""} · semana del ${fecha(lun.getTime())}`, 48, 118);
       const x0 = 48, cw0 = 230, cw = (W - 96 - cw0) / 7;
       g.font = "700 22px Figtree, sans-serif";
       dias.forEach((d, i) => { g.fillStyle = "#877B71"; g.textAlign = "center"; g.fillText(`${DIAS_C[d.getDay()]} ${d.getDate()}`, x0 + cw0 + cw * i + cw / 2, fila0 + 44); });
@@ -693,7 +701,7 @@ window.PASE_MODULOS = (P) => {
         g.fillStyle = r % 2 ? "#141216" : "#1C191E"; g.fillRect(x0 - 16, y, W - 64, alto);
         g.textAlign = "left"; g.fillStyle = "#F8F4EC"; g.font = "800 26px Figtree, sans-serif"; g.fillText(e.n, x0, y + 46);
         dias.forEach((d, i) => {
-          const cel = w[e.id][i], a = this.ausencia(e.id, d), tx = a ? "No está" : cel.t === "F" ? "Franco" : `${corto(cel.e)} a ${corto(cel.s)}`;
+          const cel = w[e.id][i], a = this.ausencia(e.id, d), tx = this.celdaTx(cel, a, t) || "·";
           g.textAlign = "center"; g.fillStyle = a ? "#877B71" : cel.t === "F" ? "#C8BFEF" : "#F2DDAA"; g.font = `${cel.t === "F" || a ? 700 : 800} 23px Figtree, sans-serif`;
           g.fillText(tx, x0 + cw0 + cw * i + cw / 2, y + 46);
         });
@@ -704,11 +712,11 @@ window.PASE_MODULOS = (P) => {
     accion(a, el) {
       const H = this.H();
       if (a === "sem") { this.off = el.dataset.d === "0" ? 0 : this.off + +el.dataset.d; P.refrescar(); }
-      else if (a === "wa") P.compartir(this.texto());
-      else if (a === "imagen") {
-        const img = this.imagen();
-        if (P.compartirImagen) { P.compartirImagen(img); return; }
-        P.hoja(`<h2>Horarios de la semana</h2><p class="bajada">Mantén apretada la imagen para guardarla. En la app instalada se comparte directo.</p><img src="${img}" alt="Horarios de la semana" style="width:100%;border-radius:14px"><div class="botones"><button class="btn oro ancho2" data-x="ok">Listo</button></div>`, (s) => { $('[data-x="ok"]', s).onclick = P.cerrar; });
+      else if (a === "wa" || a === "imagen") {
+        P.hoja(`<h2>${a === "wa" ? "Compartir como texto" : "Compartir imagen"}</h2><p class="bajada">Elige qué turno va. Cada uno sale con su gente y sus horarios.</p>
+          <div style="display:grid;gap:10px"><button class="btn" data-q="AM">Turno mañana (AM)</button><button class="btn" data-q="PM">Turno noche (PM)</button><button class="btn oro" data-q="">Los dos juntos</button></div>`, (s) => {
+          $$("[data-q]", s).forEach((b) => b.onclick = () => { P.cerrar(); const t = b.dataset.q; setTimeout(() => a === "wa" ? P.compartir(this.texto(t)) : this.mostrarImagen(t), 250); });
+        });
       }
       else if (!soloAdmin()) return;
       else if (a === "repetir") {
@@ -724,6 +732,11 @@ window.PASE_MODULOS = (P) => {
       } else if (a === "celda") this.hojaCelda(el.dataset.p, +el.dataset.i);
       else if (a === "ausencia") this.hojaAusencia();
       else if (a === "quitar-aus") { const x = H.ausencias.find((y) => y.id === el.dataset.id); H.ausencias = H.ausencias.filter((y) => y !== x); P.guardar(); P.refrescar(); P.toast("Quitada", () => { H.ausencias.push(x); P.guardar(); P.refrescar(); }); }
+    },
+    mostrarImagen(t) {
+      const img = this.imagen(t);
+      if (P.compartirImagen) { P.compartirImagen(img); return; }
+      P.hoja(`<h2>Horarios${t ? " " + this.nombreT(t) : " de la semana"}</h2><p class="bajada">Mantén apretada la imagen para guardarla. En la app instalada se comparte directo.</p><img src="${img}" alt="Horarios de la semana" style="width:100%;border-radius:14px"><div class="botones"><button class="btn oro ancho2" data-x="ok">Listo</button></div>`, (s) => { $('[data-x="ok"]', s).onclick = P.cerrar; });
     },
     hojaCelda(pid, i) {
       const w = this.semana(), e = D().equipo.find((x) => x.id === pid), d = diasDe(lunesDe(this.off))[i];
