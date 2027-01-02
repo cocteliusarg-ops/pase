@@ -22,6 +22,9 @@
   --cielo: #A9D3EE;
   --limon: #EEE3A1;
   --pie: 66px;
+  /* bordes del teléfono: en la app instalada ya los deja libres Android, así que valen 0 */
+  --sat: env(safe-area-inset-top);
+  --sab: env(safe-area-inset-bottom);
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -34,13 +37,15 @@ input, textarea { user-select: text; -webkit-user-select: text; }
 button { cursor: pointer; border: 0; background: none; padding: 0; }
 :focus-visible { outline: 2px solid var(--oro-claro); outline-offset: 2px; border-radius: 8px; }
 
-#app { position: relative; height: 100%; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); overflow: hidden; overflow: clip;
+html.app { --sat: 0px; --sab: 0px; }
+#app { position: relative; height: 100%; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; padding-top: var(--sat); overflow: hidden; overflow: clip;
   background: radial-gradient(120% 50% at 100% 0%, rgba(210, 58, 48, .10), transparent 60%), radial-gradient(90% 40% at 0% 0%, rgba(207, 167, 94, .08), transparent 60%), var(--negro); }
-#screen { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: 0 0 calc(var(--pie) + 30px); }
+#screen { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: 0 0 46px; }
 .pad { padding: 0 18px; }
 
 /* ---------- barra inferior ---------- */
-.tabs { position: absolute; left: 0; right: 0; bottom: 0; height: calc(66px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); display: grid; grid-template-columns: 1fr 1fr 76px 1fr 1fr; align-items: center;
+/* la barra va debajo del contenido, no encima: así nunca tapa lo último de la lista */
+.tabs { position: relative; flex: none; height: calc(var(--pie) + var(--sab)); padding-bottom: var(--sab); display: grid; grid-template-columns: 1fr 1fr 76px 1fr 1fr; align-items: center;
   background: #141216; border-top: 1px solid var(--linea); z-index: 20; }
 body.teclado .tabs { display: none; }
 body.teclado #screen { padding-bottom: 30px; }
@@ -151,7 +156,7 @@ body.teclado #screen { padding-bottom: 30px; }
 .paso input { width: 52px; height: 38px; text-align: center; border-radius: 12px; background: var(--negro-2); border: 1px solid var(--linea); font-family: "Mono"; font-weight: 700; font-size: 16px; color: var(--blanco); outline: none; }
 .paso input:focus { border-color: var(--oro); }
 .paso input.cambio { border-color: var(--oro); color: var(--oro-claro); }
-.guardar-conteo { position: sticky; bottom: calc(var(--pie) + 8px); margin: 16px 18px 0; z-index: 5; }
+.guardar-conteo { position: sticky; bottom: 12px; margin: 16px 18px 0; z-index: 5; }
 
 /* pase de turno */
 .pase-doc { margin: 14px 18px 0; background: #FBF7EF; color: #1C1716; border-radius: 6px; padding: 18px 18px 22px; font-family: "Mono"; font-size: 13px; line-height: 1.55; position: relative; box-shadow: 0 14px 30px rgba(0,0,0,.45); }
@@ -196,7 +201,7 @@ textarea.campo { min-height: 96px; resize: vertical; }
 /* hoja */
 .scrim { position: absolute; inset: 0; background: rgba(4, 3, 6, .62); opacity: 0; pointer-events: none; transition: opacity .25s; z-index: 30; }
 .scrim.on { opacity: 1; pointer-events: auto; }
-.sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 31; max-height: 90%; overflow-y: auto; background: var(--negro-2); border-radius: 26px 26px 0 0; border-top: 1px solid var(--linea); padding: 10px 18px calc(24px + env(safe-area-inset-bottom)); transform: translateY(105%); transition: transform .32s cubic-bezier(.2, .9, .25, 1); }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 31; max-height: 90%; overflow-y: auto; background: var(--negro-2); border-radius: 26px 26px 0 0; border-top: 1px solid var(--linea); padding: 10px 18px calc(24px + var(--sab)); transform: translateY(105%); transition: transform .32s cubic-bezier(.2, .9, .25, 1); }
 .sheet.on { transform: none; }
 .sheet .asa { width: 44px; height: 5px; border-radius: 5px; background: var(--linea); margin: 0 auto 14px; }
 .sheet h2 { margin: 0 0 4px; font-family: "Archivo"; font-weight: 800; font-size: 22px; }
@@ -223,12 +228,12 @@ textarea.campo { min-height: 96px; resize: vertical; }
 .segm button.on { background: var(--blanco); color: var(--negro); border-color: var(--blanco); }
 
 /* toast */
-.toast { position: absolute; left: 50%; bottom: calc(var(--pie) + 8px); transform: translate(-50%, 20px); z-index: 40; background: var(--blanco); color: var(--negro); font-weight: 800; font-size: 14px; padding: 11px 16px; border-radius: 14px; opacity: 0; pointer-events: none; transition: opacity .2s, transform .25s; max-width: calc(100% - 40px); text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+.toast { position: absolute; left: 50%; bottom: calc(var(--pie) + var(--sab) + 8px); transform: translate(-50%, 20px); z-index: 40; background: var(--blanco); color: var(--negro); font-weight: 800; font-size: 14px; padding: 11px 16px; border-radius: 14px; opacity: 0; pointer-events: none; transition: opacity .2s, transform .25s; max-width: calc(100% - 40px); text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
 .toast.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 .toast button { margin-left: 10px; color: #A8261E; font-weight: 800; }
 
 /* Chispa, la guía */
-.guia { position: absolute; left: 12px; right: 12px; bottom: calc(var(--pie) + 8px + env(safe-area-inset-bottom)); z-index: 35; background: #FBF6EC; color: #1B1716; border-radius: 22px; padding: 16px 16px 14px; box-shadow: 0 18px 44px rgba(0,0,0,.65);
+.guia { position: absolute; left: 12px; right: 12px; bottom: calc(var(--pie) + 8px + var(--sab)); z-index: 35; background: #FBF6EC; color: #1B1716; border-radius: 22px; padding: 16px 16px 14px; box-shadow: 0 18px 44px rgba(0,0,0,.65);
   transform: translateY(20px); opacity: 0; pointer-events: none; transition: transform .3s cubic-bezier(.2, .9, .3, 1.2), opacity .25s; }
 .guia.on { transform: none; opacity: 1; pointer-events: auto; }
 .guia-fila { display: flex; gap: 12px; align-items: flex-start; }

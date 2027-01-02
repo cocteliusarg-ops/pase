@@ -2,6 +2,7 @@
 (() => {
   "use strict";
   const A = window.PaseNativo || {};
+  if (window.PaseNativo) document.documentElement.classList.add("app"); // Android ya deja libres los bordes del teléfono
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

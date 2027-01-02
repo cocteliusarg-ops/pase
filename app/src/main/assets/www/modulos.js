@@ -106,12 +106,23 @@ window.PASE_MODULOS = (P) => {
     },
     filtro: "todas",
     admin: false,
+    UNI_BASE: ["kg", "u", "pieza", "caja", "cajón", "bolsa", "bidón", "lt", "paquete", "horma", "jaula", "docena"],
+    /** Las unidades guardadas; si no hay, arranca con las de base más las que ya usan los artículos. */
+    unidades() {
+      const p = D().pedidos;
+      if (!p.unidades) p.unidades = [...new Set([...this.UNI_BASE, ...p.arts.map((a) => a.u).filter(Boolean)])];
+      return p.unidades;
+    },
     /** Apartado aparte para el administrador: categorías y artículos, con crear, editar y borrar. */
     renderAdmin() {
       const p = D().pedidos;
       const btn = (act, id, t, rojo) => `<button class="mini-btn" style="background:${rojo ? "transparent" : "#241F26"};color:${rojo ? "#FF8F84" : "#F8F4EC"}" data-act="m:${act}" data-id="${id}">${t}</button>`;
       let h = `<div class="pad" style="margin-top:12px"><button class="btn ancho" data-act="m:admin-salir">‹ Volver al pedido</button></div>
         <div class="tarjeta"><h3>Categorías y artículos</h3><p>Crea, edita o borra categorías y artículos. Lo que cambies aquí se ve en el pedido y en el mensaje al proveedor.</p></div>`;
+      h += `<div class="sec"><h2>Unidades</h2><span>${this.unidades().length}</span></div>
+        <div class="pad"><div class="opciones">${this.unidades().map((u) => `<button class="chip" data-act="m:uni-borrar" data-id="${esc(u)}">${esc(u)} <span style="color:#FF8F84;margin-left:4px">✕</span></button>`).join("")}</div>
+        <div style="display:grid;grid-template-columns:1fr auto;gap:10px;margin-top:10px"><input class="campo" id="uni-n" placeholder="Nueva unidad, ej.: bandeja" autocomplete="off"><button class="btn oro" data-act="m:uni-nueva">Sumar</button></div></div>`;
+      h += `<div class="sec"><h2>Categorías</h2><span>${p.cats.length}</span></div>`;
       h += `<button class="mas-tarea" data-act="m:cat-nueva">+ Nueva categoría</button>`;
       p.cats.forEach((c) => {
         const xs = p.arts.filter((a) => a.cat === c.id).sort((a, b) => a.n.localeCompare(b.n));
@@ -201,6 +212,16 @@ window.PASE_MODULOS = (P) => {
       if (a === "cat") { this.filtro = id; P.refrescar(); }
       else if (a === "cats" || a === "admin") { if (soloAdmin()) { this.admin = true; P.refrescar(); } }
       else if (a === "admin-salir") { this.admin = false; P.refrescar(); }
+      else if (a === "uni-nueva") {
+        if (!soloAdmin()) return; const inp = $("#uni-n"), v = inp ? inp.value.trim() : "";
+        if (!v) return P.toast("Escribe la unidad"); const us = this.unidades();
+        if (us.some((u) => u.toLowerCase() === v.toLowerCase())) return P.toast("Esa unidad ya está");
+        us.push(v); P.guardar(); P.refrescar(); P.toast("Unidad sumada");
+      }
+      else if (a === "uni-borrar") {
+        if (!soloAdmin()) return; const us = this.unidades(), i = us.indexOf(id); if (i < 0) return;
+        us.splice(i, 1); P.guardar(); P.refrescar(); P.toast(`Quitada: ${id}`, () => { us.splice(i, 0, id); P.guardar(); P.refrescar(); });
+      }
       else if (a === "cat-nueva") { if (soloAdmin()) this.hojaNombreCat(null); }
       else if (a === "cat-editar") { if (soloAdmin()) this.hojaNombreCat(p.cats.find((c) => c.id === id)); }
       else if (a === "cat-borrar") { if (soloAdmin()) this.hojaBorrarCat(p.cats.find((c) => c.id === id)); }
@@ -270,16 +291,19 @@ window.PASE_MODULOS = (P) => {
       const p = D().pedidos, nuevo = !a;
       if (!p.cats.length) p.cats.push({ id: uid(), n: "General" });
       a = a || { n: "", cat: catId || (this.filtro !== "todas" ? this.filtro : p.cats[0].id), u: "kg", dias: [0, 2, 4, 5] };
-      let cat = a.cat, medio = !!a.medio; const dias = a.dias.slice();
+      let cat = a.cat, medio = !!a.medio, uni = a.u; const dias = a.dias.slice();
       P.hoja(`<h2>${nuevo ? "Nuevo artículo" : esc(a.n)}</h2>
         <label class="lbl">Nombre</label><input class="campo" id="an" value="${esc(a.n)}" placeholder="Ej.: Carne picada">
-        <label class="lbl">Unidad de pedido</label><input class="campo" id="au" value="${esc(a.u)}" placeholder="kg, caja, bolsa, bidón">
+        <label class="lbl">Unidad de pedido</label><div class="opciones">${[...new Set([...this.unidades(), ...(a.u ? [a.u] : [])])].map((u) => `<button class="chip${u === a.u ? " on" : ""}" data-uu="${esc(u)}">${esc(u)}</button>`).join("")}<button class="chip" data-nu="1">+ Otra</button></div>
+        <input class="campo" id="au" placeholder="Escribe la unidad nueva, ej.: bandeja" autocomplete="off" style="display:none;margin-top:10px">
         <label class="lbl">Categoría</label><div class="opciones">${p.cats.map((c) => `<button class="chip${c.id === cat ? " on" : ""}" data-c="${c.id}">${esc(c.n)}</button>`).join("")}<button class="chip" data-nc="1">+ Nueva</button></div>
         <input class="campo" id="anc" placeholder="Nombre de la categoría nueva, ej.: Pescadería" autocomplete="off" style="display:none;margin-top:10px">
         <label class="lbl">Días en que se puede pedir</label><div class="opciones">${chipsDias(dias, "data-d")}</div>
         <label class="lbl">Medias unidades</label><div class="opciones"><button class="chip${medio ? " on" : ""}" data-medio="1">Se puede pedir media unidad (½)</button></div>
         <div class="botones"><button class="btn" data-x="no">Cancelar</button><button class="btn oro" data-x="si">Guardar</button></div>${nuevo ? "" : `<button class="borrar" data-x="del">Quitar este artículo</button>`}`, (s) => {
         $$("[data-c]", s).forEach((b) => b.onclick = () => { cat = b.dataset.c; $$("[data-c]", s).forEach((x) => x.classList.toggle("on", x === b)); $("[data-nc]", s).classList.remove("on"); $("#anc", s).style.display = "none"; $("#anc", s).value = ""; });
+        $$("[data-uu]", s).forEach((b) => b.onclick = () => { uni = b.dataset.uu; $$("[data-uu]", s).forEach((x) => x.classList.toggle("on", x === b)); $("[data-nu]", s).classList.remove("on"); $("#au", s).style.display = "none"; $("#au", s).value = ""; });
+        $("[data-nu]", s).onclick = (ev) => { const i = $("#au", s); i.style.display = ""; i.focus(); $$("[data-uu]", s).forEach((x) => x.classList.remove("on")); ev.currentTarget.classList.add("on"); uni = null; };
         $("[data-nc]", s).onclick = (ev) => { const i = $("#anc", s); i.style.display = ""; i.focus(); $$("[data-c]", s).forEach((x) => x.classList.remove("on")); ev.currentTarget.classList.add("on"); cat = null; };
         toggleDias(s, "data-d", dias);
         $("[data-medio]", s).onclick = (ev) => { medio = !medio; ev.currentTarget.classList.toggle("on", medio); };
@@ -288,7 +312,10 @@ window.PASE_MODULOS = (P) => {
           const n = $("#an", s).value.trim(); if (!n) return P.toast("Ponle un nombre");
           const nc = $("#anc", s).value.trim();
           if (nc) cat = this.nuevaCat(nc); else if (!cat) return P.toast("Escribe el nombre de la categoría nueva");
-          const datos = { n, u: $("#au", s).value.trim() || "u", cat, dias, medio };
+          const otra = $("#au", s).value.trim();
+          if (otra) { uni = otra; const us = this.unidades(); if (!us.some((u) => u.toLowerCase() === otra.toLowerCase())) us.push(otra); }
+          if (!uni) return P.toast("Elige la unidad");
+          const datos = { n, u: uni, cat, dias, medio };
           if (!medio && p.borrador[a.id] % 1) p.borrador[a.id] = Math.ceil(p.borrador[a.id]);
           if (nuevo) p.arts.push({ id: uid(), ...datos }); else Object.assign(a, datos);
           P.guardar(); P.cerrar(); P.refrescar(); P.toast("Guardado");
