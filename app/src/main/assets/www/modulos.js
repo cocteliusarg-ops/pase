@@ -782,6 +782,10 @@ window.PASE_MODULOS = (P) => {
       const H = this.H(), lun = lunesDe(this.off), dias = diasDe(lun), w = this.semana(), cob = this.cobertura(), adm = P.puede("admin");
       const hoyK = clave(new Date(Date.now() - 6 * 3600e3));
       let h = `<div class="fila-chips"><button class="chip" data-act="m:sem" data-d="-1">‹</button><button class="chip on">Semana del ${fecha(lun.getTime())}</button><button class="chip" data-act="m:sem" data-d="1">›</button>${this.off ? `<button class="chip" data-act="m:sem" data-d="0">Esta semana</button>` : ""}</div>`;
+      if (adm) {
+        const b = this.turnos().base, tx = (x) => `${corto(x[0])} a ${corto(x[1])}`;
+        h += `<div class="pad" style="margin-top:16px"><button class="btn ancho" data-act="m:turnos" style="height:auto;min-height:56px;padding:8px 16px;flex-direction:column;gap:0">Horarios de tu cocina<small style="font-weight:600;color:#877B71">Mañana ${tx(b.AM)} · Noche ${tx(b.PM)} · toca para cambiarlos</small></button></div>`;
+      }
       h += sec("Gente por turno", `mínimo AM ${H.min.AM} · PM ${H.min.PM}`) + `<div class="tarjeta" style="margin-top:0;padding:16px"><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:8px;text-align:center">${dias.map((d, i) => {
         const bajo = (t) => cob[i][t] < H.min[t];
         return `<div style="border-radius:12px;padding:8px 0;background:${clave(d) === hoyK ? "#241F26" : "transparent"}"><small style="display:block;color:#877B71;font-weight:700">${DIAS_C[d.getDay()]} ${d.getDate()}</small>
@@ -796,7 +800,6 @@ window.PASE_MODULOS = (P) => {
           return `<tr><td style="padding:8px 8px;font-weight:700;white-space:nowrap">${esc(e.n)}<small style="display:block;color:#877B71;font-weight:600">${e.turno === "ambos" ? "AM y PM" : e.turno}</small></td>${tds}<td style="text-align:center;font-family:Mono;color:#BFB5AA">${Math.round(horas)}</td></tr>`;
         }).join("")}</table></div>`;
       if (adm) {
-        h += `<div class="pad" style="margin-top:16px"><button class="btn ancho" data-act="m:turnos">Horarios de la cocina</button></div>`;
         h += `<div class="dos-btn"><button class="btn" data-act="m:repetir">Repetir la anterior</button><button class="btn" data-act="m:minimos">Mínimos por turno</button></div>`;
         const hoy = clave(new Date()), xs = H.ausencias.filter((a) => a.hasta >= hoy).sort((a, b) => a.desde.localeCompare(b.desde));
         const nombre = (id) => (D().equipo.find((e) => e.id === id) || { n: "Alguien que ya no está" }).n;
@@ -921,10 +924,11 @@ window.PASE_MODULOS = (P) => {
       P.hoja(`<h2>${esc(e.n)} · ${DIAS_L[d.getDay()]} ${d.getDate()}</h2>${a ? `<p class="bajada" style="color:#FF8F84">Ese día tiene ${AUS.find((t) => t.id === a.tipo).n.toLowerCase()} cargada.</p>` : `<p class="bajada">Elige si trabaja o tiene franco.</p>`}
         <div class="segm"><button data-t="T" class="${tipo === "T" ? "on" : ""}">Trabaja</button><button data-t="F" class="${tipo === "F" ? "on" : ""}">Franco</button></div>
         <div id="hh" style="${tipo === "F" ? "display:none" : ""}"><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><label class="lbl">Entra</label><input type="time" class="campo" id="he" value="${c.e || be}" style="font-family:Mono"></div><div><label class="lbl">Sale</label><input type="time" class="campo" id="hs" value="${c.s || bs}" style="font-family:Mono"></div></div>
-        <div class="opciones" style="margin-top:8px">${PRE.map(([x, y]) => `<button class="chip" data-pre="${x}|${y}">${corto(x)} a ${corto(y)}</button>`).join("")}</div></div>
+        <div class="opciones" style="margin-top:8px">${PRE.map(([x, y]) => `<button class="chip" data-pre="${x}|${y}">${corto(x)} a ${corto(y)}</button>`).join("")}<button class="chip" data-cambiar="1">Cambiar estos horarios</button></div></div>
         <div class="opciones" style="margin-top:16px"><button class="chip" data-todos="1">Igual toda la semana (menos francos)</button></div>
         <div class="botones"><button class="btn" data-x="no">Cancelar</button><button class="btn oro" data-x="si">Guardar</button></div>`, (s) => {
         $$("[data-t]", s).forEach((b) => b.onclick = () => { tipo = b.dataset.t; $$("[data-t]", s).forEach((y) => y.classList.toggle("on", y === b)); $("#hh", s).style.display = tipo === "F" ? "none" : ""; });
+        $("[data-cambiar]", s).onclick = () => { P.cerrar(); setTimeout(() => this.hojaTurnos(), 350); };
         $$("[data-pre]", s).forEach((b) => b.onclick = () => { const [x, y] = b.dataset.pre.split("|"); $("#he", s).value = x; $("#hs", s).value = y; });
         $("[data-todos]", s).onclick = (ev) => { todos = !todos; ev.currentTarget.classList.toggle("on", todos); };
         $('[data-x="no"]', s).onclick = P.cerrar;
