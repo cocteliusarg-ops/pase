@@ -737,8 +737,16 @@ window.PASE_MODULOS = (P) => {
     i: `<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M9 3v4M15 3v4"/><path d="M12 13v3l2 1"/>`,
     off: 0,
     H() { const d = D(); if (!d.horarios) d.horarios = { semanas: {}, ausencias: [], min: { AM: 4, PM: 5 } }; return d.horarios; },
+    /** Los horarios de la cocina: el de base de cada turno y los botones rápidos. Los cambia el administrador. */
+    turnos() {
+      const H = this.H();
+      if (!H.base) H.base = { AM: ["07:00", "15:00"], PM: ["15:00", "23:00"] };
+      if (!H.rapidos) H.rapidos = [["07:00", "15:00"], ["08:00", "16:00"], ["10:00", "18:00"], ["15:00", "23:00"], ["16:00", "00:00"], ["17:00", "01:00"]];
+      return H;
+    },
+    baseDe(e) { const b = this.turnos().base; return e.turno === "PM" ? b.PM : b.AM; },
     base(e, i) {
-      const [en, sa] = e.turno === "PM" ? ["15:00", "23:00"] : e.turno === "AM" ? ["07:00", "15:00"] : ["10:00", "18:00"];
+      const [en, sa] = this.baseDe(e);
       return [...Array(7)].map((_, k) => (k === (i * 2) % 7 ? { t: "F" } : { t: "T", e: en, s: sa }));
     },
     semana(off = this.off, crear = true) {
@@ -752,11 +760,12 @@ window.PASE_MODULOS = (P) => {
       D().equipo.forEach((e, i) => { if (!w[e.id]) w[e.id] = this.base(e, i); });
       return w;
     },
-    ausencia(pid, d) { const k = clave(d); return this.H().ausencias.find((a) => a.persona === pid && a.desde <= k && a.hasta >= k); },
+    /** La ausencia de ese día. Con afuera = true deja fuera las que el administrador ocultó: así se ve lo que sale en la imagen, el texto y para el equipo. */
+    ausencia(pid, d, afuera = false) { const k = clave(d); return this.H().ausencias.find((a) => a.persona === pid && a.desde <= k && a.hasta >= k && !(afuera && a.oculta)); },
     turnoDe(c) { return hs(c.e) < 13 ? "AM" : "PM"; },
     cobertura(off = this.off) {
       const w = this.semana(off), dias = diasDe(lunesDe(off));
-      return dias.map((d, i) => { const o = { AM: 0, PM: 0 }; D().equipo.forEach((e) => { const c = w[e.id][i]; if (c.t === "T" && !this.ausencia(e.id, d)) o[this.turnoDe(c)]++; }); return o; });
+      return dias.map((d, i) => { const o = { AM: 0, PM: 0 }; D().equipo.forEach((e) => { const c = w[e.id][i]; if (c.t === "T" && !this.ausencia(e.id, d, !P.puede("admin"))) o[this.turnoDe(c)]++; }); return o; });
     },
     hoyFalta() {
       if (!D().horarios || D().equipo.length < 2) return null;
@@ -765,8 +774,8 @@ window.PASE_MODULOS = (P) => {
     },
     resumen() { const f = this.hoyFalta(); if (f) return `Hoy el turno ${f.t} queda con ${f.hay} de ${f.min}`; const hoy = clave(new Date(Date.now() - 6 * 3600e3)); const a = this.H().ausencias.filter((x) => x.desde <= hoy && x.hasta >= hoy).length; return a ? `${a} ${a === 1 ? "persona no está" : "personas no están"} hoy` : "Semana armada"; },
     celda(e, c, d) {
-      const a = this.ausencia(e.id, d);
-      if (a) { const t = AUS.find((x) => x.id === a.tipo); return P.puede("admin") ? { tx: t.n, c: t.c } : { tx: "No está", c: "#877B71" }; }
+      const a = this.ausencia(e.id, d, !P.puede("admin"));
+      if (a) { const t = AUS.find((x) => x.id === a.tipo); return P.puede("admin") ? { tx: t.n + (a.oculta ? " ·" : ""), c: t.c } : { tx: "No está", c: "#877B71" }; }
       return c.t === "F" ? { tx: "Franco", c: "#C8BFEF" } : { tx: `${corto(c.e)}–${corto(c.s)}`, c: "#F8F4EC" };
     },
     render() {
@@ -782,17 +791,18 @@ window.PASE_MODULOS = (P) => {
         <tr><th style="text-align:left;padding:6px;color:#877B71">Persona</th>${dias.map((d) => `<th style="padding:6px 2px;color:#877B71;font-family:Mono">${DIAS_C[d.getDay()]}</th>`).join("")}<th style="color:#877B71">Hs</th></tr>
         ${D().equipo.map((e) => {
           let horas = 0;
-          const tds = dias.map((d, i) => { const c = w[e.id][i], x = this.celda(e, c, d); if (c.t === "T" && !this.ausencia(e.id, d)) { let q = hs(c.s) - hs(c.e); if (q < 0) q += 24; horas += q; }
-            return `<td style="padding:2px"><button ${adm ? `data-act="m:celda" data-p="${e.id}" data-i="${i}"` : ""} style="width:100%;min-height:38px;border-radius:9px;background:${c.t === "F" || this.ausencia(e.id, d) ? "rgba(200,191,239,.12)" : "#241F26"};color:${x.c};font-weight:700;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px">${esc(x.tx)}</button></td>`; }).join("");
+          const tds = dias.map((d, i) => { const c = w[e.id][i], x = this.celda(e, c, d); if (c.t === "T" && !this.ausencia(e.id, d, !adm)) { let q = hs(c.s) - hs(c.e); if (q < 0) q += 24; horas += q; }
+            return `<td style="padding:2px"><button ${adm ? `data-act="m:celda" data-p="${e.id}" data-i="${i}"` : ""} style="width:100%;min-height:38px;border-radius:9px;background:${c.t === "F" || this.ausencia(e.id, d, !adm) ? "rgba(200,191,239,.12)" : "#241F26"};color:${x.c};font-weight:700;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px">${esc(x.tx)}</button></td>`; }).join("");
           return `<tr><td style="padding:4px 6px;font-weight:700;white-space:nowrap">${esc(e.n)}<small style="display:block;color:#877B71;font-weight:600">${e.turno === "ambos" ? "AM y PM" : e.turno}</small></td>${tds}<td style="text-align:center;font-family:Mono;color:#BFB5AA">${Math.round(horas)}</td></tr>`;
         }).join("")}</table></div>`;
       if (adm) {
+        h += `<div class="pad" style="margin-top:14px"><button class="btn ancho" data-act="m:turnos">Horarios de la cocina</button></div>`;
         h += `<div class="dos-btn"><button class="btn" data-act="m:repetir">Repetir la anterior</button><button class="btn" data-act="m:minimos">Mínimos por turno</button></div>`;
         const hoy = clave(new Date()), xs = H.ausencias.filter((a) => a.hasta >= hoy).sort((a, b) => a.desde.localeCompare(b.desde));
         const nombre = (id) => (D().equipo.find((e) => e.id === id) || { n: "Alguien que ya no está" }).n;
         const f = (k) => { const [y, m, d] = k.split("-"); return `${d}/${m}`; };
         h += sec("Licencias, vacaciones y suspensiones", "solo las ves tú") + (xs.length ? `<div class="lista">${xs.map((a) => fila(`${esc(nombre(a.persona))} · <span style="color:${AUS.find((t) => t.id === a.tipo).c}">${AUS.find((t) => t.id === a.tipo).n}</span>`,
-          `Del ${f(a.desde)} al ${f(a.hasta)}${a.nota ? ` · ${esc(a.nota)}` : ""}`, `<button class="mini-btn" style="background:transparent;color:#FF8F84" data-act="m:quitar-aus" data-id="${a.id}">Quitar</button>`)).join("")}</div>` : vacio("No hay ninguna cargada."));
+          `Del ${f(a.desde)} al ${f(a.hasta)}${a.nota ? ` · ${esc(a.nota)}` : ""} · ${a.oculta ? "no se ve en la imagen" : "se ve como que no está"}`, `<button class="mini-btn" style="background:#241F26;color:#F8F4EC" data-act="m:oculta-aus" data-id="${a.id}">${a.oculta ? "Mostrar" : "Ocultar"}</button><button class="mini-btn" style="background:transparent;color:#FF8F84" data-act="m:quitar-aus" data-id="${a.id}">Quitar</button>`)).join("")}</div>` : vacio("No hay ninguna cargada."));
         h += botonMas("ausencia", "Cargar licencia, vacaciones o suspensión");
       }
       h += `<div class="dos-btn"><button class="btn" data-act="m:imagen">Compartir imagen</button><button class="btn" data-act="m:wa">${P.ICO.wa}Como texto</button></div>`;
@@ -810,7 +820,7 @@ window.PASE_MODULOS = (P) => {
       const lun = lunesDe(this.off), dias = diasDe(lun), w = this.semana();
       const l = [`*HORARIOS${t ? " · " + this.nombreT(t).toUpperCase() : ""} · semana del ${fecha(lun.getTime())}*`];
       dias.forEach((d, i) => {
-        const filas = this.gente(t).map((e) => { const c = w[e.id][i], a = this.ausencia(e.id, d), tx = this.celdaTx(c, a, t); return tx ? `• ${e.n}: ${tx.toLowerCase()}` : ""; }).filter(Boolean);
+        const filas = this.gente(t).map((e) => { const c = w[e.id][i], a = this.ausencia(e.id, d, true), tx = this.celdaTx(c, a, t); return tx ? `• ${e.n}: ${tx.toLowerCase()}` : ""; }).filter(Boolean);
         if (filas.length) l.push("", `*${DIAS_L[d.getDay()]} ${d.getDate()}*`, ...filas);
       });
       return l.join("\n");
@@ -830,7 +840,7 @@ window.PASE_MODULOS = (P) => {
         g.fillStyle = r % 2 ? "#141216" : "#1C191E"; g.fillRect(x0 - 16, y, W - 64, alto);
         g.textAlign = "left"; g.fillStyle = "#F8F4EC"; g.font = "800 26px Figtree, sans-serif"; g.fillText(e.n, x0, y + 46);
         dias.forEach((d, i) => {
-          const cel = w[e.id][i], a = this.ausencia(e.id, d), tx = this.celdaTx(cel, a, t) || "·";
+          const cel = w[e.id][i], a = this.ausencia(e.id, d, true), tx = this.celdaTx(cel, a, t) || "·";
           g.textAlign = "center"; g.fillStyle = a ? "#877B71" : cel.t === "F" ? "#C8BFEF" : "#F2DDAA"; g.font = `${cel.t === "F" || a ? 700 : 800} 23px Figtree, sans-serif`;
           g.fillText(tx, x0 + cw0 + cw * i + cw / 2, y + 46);
         });
@@ -858,8 +868,10 @@ window.PASE_MODULOS = (P) => {
           $('[data-x="no"]', s).onclick = P.cerrar;
           $('[data-x="si"]', s).onclick = () => { H.min = { AM: Math.max(0, parseInt($("#ma", s).value, 10) || 0), PM: Math.max(0, parseInt($("#mp", s).value, 10) || 0) }; P.guardar(); P.cerrar(); P.refrescar(); };
         });
-      } else if (a === "celda") this.hojaCelda(el.dataset.p, +el.dataset.i);
+      } else if (a === "turnos") this.hojaTurnos();
+      else if (a === "celda") this.hojaCelda(el.dataset.p, +el.dataset.i);
       else if (a === "ausencia") this.hojaAusencia();
+      else if (a === "oculta-aus") { const x = H.ausencias.find((y) => y.id === el.dataset.id); if (x) { x.oculta = !x.oculta; P.guardar(); P.refrescar(); P.toast(x.oculta ? "Ya no se ve en la imagen ni para el equipo" : "Se ve como que no está"); } }
       else if (a === "quitar-aus") { const x = H.ausencias.find((y) => y.id === el.dataset.id); H.ausencias = H.ausencias.filter((y) => y !== x); P.guardar(); P.refrescar(); P.toast("Quitada", () => { H.ausencias.push(x); P.guardar(); P.refrescar(); }); }
     },
     mostrarImagen(t) {
@@ -867,14 +879,48 @@ window.PASE_MODULOS = (P) => {
       if (P.compartirImagen) { P.compartirImagen(img); return; }
       P.hoja(`<h2>Horarios${t ? " " + this.nombreT(t) : " de la semana"}</h2><p class="bajada">Mantén apretada la imagen para guardarla. En la app instalada se comparte directo.</p><img src="${img}" alt="Horarios de la semana" style="width:100%;border-radius:14px"><div class="botones"><button class="btn oro ancho2" data-x="ok">Listo</button></div>`, (s) => { $('[data-x="ok"]', s).onclick = P.cerrar; });
     },
+    hojaTurnos() {
+      const H = this.turnos(); let aplicar = false;
+      const rap = H.rapidos.map((r) => r.slice());
+      const pintar = () => rap.map(([x, y], k) => `<button class="chip" data-qr="${k}">${corto(x)} a ${corto(y)} <span style="color:#FF8F84;margin-left:4px">✕</span></button>`).join("") || `<small style="color:#877B71">No hay horarios rápidos</small>`;
+      const par = (id, [x, y]) => `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label class="lbl">Entra</label><input type="time" class="campo" id="${id}e" value="${x}" style="font-family:Mono"></div><div><label class="lbl">Sale</label><input type="time" class="campo" id="${id}s" value="${y}" style="font-family:Mono"></div></div>`;
+      P.hoja(`<h2>Horarios de la cocina</h2><p class="bajada">El de cada turno es el que trae cada persona al armar una semana nueva. Los rápidos son los botones para tocar en cada día.</p>
+        <label class="lbl" style="color:#F8F4EC">Turno mañana (AM)</label>${par("ba", H.base.AM)}
+        <label class="lbl" style="color:#F8F4EC;margin-top:14px">Turno noche (PM)</label>${par("bp", H.base.PM)}
+        <label class="lbl" style="margin-top:16px">Horarios rápidos</label><div class="opciones" id="qr">${pintar()}</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-top:10px;align-items:end"><input type="time" class="campo" id="qe" value="08:00" style="font-family:Mono"><input type="time" class="campo" id="qs" value="17:00" style="font-family:Mono"><button class="btn oro" data-x="qadd">Sumar</button></div>
+        <div class="opciones" style="margin-top:14px"><button class="chip" data-ap="1">Aplicar también a esta semana (no toca los francos)</button></div>
+        <div class="botones"><button class="btn" data-x="no">Cancelar</button><button class="btn oro" data-x="si">Guardar</button></div>`, (s) => {
+        const enlazar = () => $$("[data-qr]", s).forEach((b) => b.onclick = () => { rap.splice(+b.dataset.qr, 1); $("#qr", s).innerHTML = pintar(); enlazar(); });
+        enlazar();
+        $('[data-x="qadd"]', s).onclick = () => {
+          const x = $("#qe", s).value, y = $("#qs", s).value; if (!x || !y) return P.toast("Pon la entrada y la salida");
+          if (!rap.some((r) => r[0] === x && r[1] === y)) rap.push([x, y]); $("#qr", s).innerHTML = pintar(); enlazar();
+        };
+        $("[data-ap]", s).onclick = (ev) => { aplicar = !aplicar; ev.currentTarget.classList.toggle("on", aplicar); };
+        $('[data-x="no"]', s).onclick = P.cerrar;
+        $('[data-x="si"]', s).onclick = () => {
+          const am = [$("#bae", s).value, $("#bas", s).value], pm = [$("#bpe", s).value, $("#bps", s).value];
+          if (am.some((x) => !x) || pm.some((x) => !x)) return P.toast("Completa la entrada y la salida de los dos turnos");
+          H.base = { AM: am, PM: pm };
+          [am, pm].forEach((b) => { if (!rap.some((r) => r[0] === b[0] && r[1] === b[1])) rap.unshift(b.slice()); });
+          H.rapidos = rap;
+          if (aplicar) {
+            const w = this.semana();
+            D().equipo.forEach((e) => { (w[e.id] || []).forEach((c, k) => { if (c.t !== "T") return; const b = e.turno === "ambos" ? (this.turnoDe(c) === "PM" ? pm : am) : e.turno === "PM" ? pm : am; w[e.id][k] = { t: "T", e: b[0], s: b[1] }; }); });
+          }
+          P.guardar(); P.cerrar(); P.refrescar(); P.toast(aplicar ? "Guardado y aplicado a esta semana" : "Horarios guardados");
+        };
+      });
+    },
     hojaCelda(pid, i) {
       const w = this.semana(), e = D().equipo.find((x) => x.id === pid), d = diasDe(lunesDe(this.off))[i];
       const c = w[pid][i]; let tipo = c.t, todos = false;
-      const PRE = [["07:00", "15:00"], ["08:00", "16:00"], ["10:00", "18:00"], ["15:00", "23:00"], ["16:00", "00:00"], ["17:00", "01:00"]];
+      const PRE = this.turnos().rapidos, [be, bs] = this.baseDe(e);
       const a = this.ausencia(pid, d);
       P.hoja(`<h2>${esc(e.n)} · ${DIAS_L[d.getDay()]} ${d.getDate()}</h2>${a ? `<p class="bajada" style="color:#FF8F84">Ese día tiene ${AUS.find((t) => t.id === a.tipo).n.toLowerCase()} cargada.</p>` : `<p class="bajada">Elige si trabaja o tiene franco.</p>`}
         <div class="segm"><button data-t="T" class="${tipo === "T" ? "on" : ""}">Trabaja</button><button data-t="F" class="${tipo === "F" ? "on" : ""}">Franco</button></div>
-        <div id="hh" style="${tipo === "F" ? "display:none" : ""}"><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label class="lbl">Entra</label><input type="time" class="campo" id="he" value="${c.e || "07:00"}" style="font-family:Mono"></div><div><label class="lbl">Sale</label><input type="time" class="campo" id="hs" value="${c.s || "15:00"}" style="font-family:Mono"></div></div>
+        <div id="hh" style="${tipo === "F" ? "display:none" : ""}"><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label class="lbl">Entra</label><input type="time" class="campo" id="he" value="${c.e || be}" style="font-family:Mono"></div><div><label class="lbl">Sale</label><input type="time" class="campo" id="hs" value="${c.s || bs}" style="font-family:Mono"></div></div>
         <div class="opciones" style="margin-top:10px">${PRE.map(([x, y]) => `<button class="chip" data-pre="${x}|${y}">${corto(x)} a ${corto(y)}</button>`).join("")}</div></div>
         <div class="opciones" style="margin-top:12px"><button class="chip" data-todos="1">Igual toda la semana (menos francos)</button></div>
         <div class="botones"><button class="btn" data-x="no">Cancelar</button><button class="btn oro" data-x="si">Guardar</button></div>`, (s) => {
@@ -883,7 +929,7 @@ window.PASE_MODULOS = (P) => {
         $("[data-todos]", s).onclick = (ev) => { todos = !todos; ev.currentTarget.classList.toggle("on", todos); };
         $('[data-x="no"]', s).onclick = P.cerrar;
         $('[data-x="si"]', s).onclick = () => {
-          const nueva = tipo === "F" ? { t: "F" } : { t: "T", e: $("#he", s).value || "07:00", s: $("#hs", s).value || "15:00" };
+          const nueva = tipo === "F" ? { t: "F" } : { t: "T", e: $("#he", s).value || be, s: $("#hs", s).value || bs };
           w[pid][i] = nueva;
           if (todos && tipo === "T") w[pid].forEach((x, k) => { if (x.t === "T") w[pid][k] = { ...nueva }; });
           P.guardar(); P.cerrar(); P.refrescar();
@@ -891,20 +937,23 @@ window.PASE_MODULOS = (P) => {
       });
     },
     hojaAusencia() {
-      const hoy = clave(new Date()); let pid = null, tipo = "vacaciones";
+      const hoy = clave(new Date()); let pid = null, tipo = "vacaciones", oculta = false;
       P.hoja(`<h2>Licencia, vacaciones o suspensión</h2><p class="bajada">Solo tú ves el motivo. Para el equipo, esos días la persona figura como que no está.</p>
         <label class="lbl">Quién</label><div class="opciones">${D().equipo.map((e) => `<button class="chip" data-p="${e.id}">${esc(e.n)}</button>`).join("")}</div>
         <label class="lbl">Qué es</label><div class="opciones">${AUS.map((t) => `<button class="chip${t.id === tipo ? " on" : ""}" data-t="${t.id}">${t.n}</button>`).join("")}</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label class="lbl">Desde</label><input type="date" class="campo" id="ad" value="${hoy}"></div><div><label class="lbl">Hasta</label><input type="date" class="campo" id="ah" value="${hoy}"></div></div>
         <label class="lbl">Nota privada</label><input class="campo" id="an" placeholder="Opcional">
+        <label class="lbl">Quién lo ve</label><div class="opciones"><button class="chip" data-oc="1">Que no se vea: en la imagen, el texto y para el equipo sale su horario normal</button></div>
         <div class="botones"><button class="btn" data-x="no">Cancelar</button><button class="btn oro" data-x="si">Guardar</button></div>`, (s) => {
+        const marcarOc = () => $("[data-oc]", s).classList.toggle("on", oculta);
+        $("[data-oc]", s).onclick = () => { oculta = !oculta; marcarOc(); };
         $$("[data-p]", s).forEach((b) => b.onclick = () => { pid = b.dataset.p; $$("[data-p]", s).forEach((y) => y.classList.toggle("on", y === b)); });
-        $$("[data-t]", s).forEach((b) => b.onclick = () => { tipo = b.dataset.t; $$("[data-t]", s).forEach((y) => y.classList.toggle("on", y === b)); });
+        $$("[data-t]", s).forEach((b) => b.onclick = () => { tipo = b.dataset.t; $$("[data-t]", s).forEach((y) => y.classList.toggle("on", y === b)); oculta = tipo === "suspension"; marcarOc(); });
         $('[data-x="no"]', s).onclick = P.cerrar;
         $('[data-x="si"]', s).onclick = () => {
           let de = $("#ad", s).value, ha = $("#ah", s).value;
           if (!pid) return P.toast("Elige a quién"); if (!de || !ha) return P.toast("Pon las dos fechas"); if (ha < de) [de, ha] = [ha, de];
-          this.H().ausencias.push({ id: uid(), persona: pid, tipo, desde: de, hasta: ha, nota: $("#an", s).value.trim(), quien: P.quien(), ts: Date.now() });
+          this.H().ausencias.push({ id: uid(), persona: pid, tipo, desde: de, hasta: ha, nota: $("#an", s).value.trim(), oculta, quien: P.quien(), ts: Date.now() });
           P.guardar(); P.cerrar(); P.refrescar(); P.toast("Guardado");
         };
       });
