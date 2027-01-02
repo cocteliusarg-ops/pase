@@ -117,11 +117,11 @@ window.PASE_MODULOS = (P) => {
     renderAdmin() {
       const p = D().pedidos;
       const btn = (act, id, t, rojo) => `<button class="mini-btn" style="background:${rojo ? "transparent" : "#241F26"};color:${rojo ? "#FF8F84" : "#F8F4EC"}" data-act="m:${act}" data-id="${id}">${t}</button>`;
-      let h = `<div class="pad" style="margin-top:12px"><button class="btn ancho" data-act="m:admin-salir">‹ Volver al pedido</button></div>
+      let h = `<div class="pad" style="margin-top:16px"><button class="btn ancho" data-act="m:admin-salir">‹ Volver al pedido</button></div>
         <div class="tarjeta"><h3>Categorías y artículos</h3><p>Crea, edita o borra categorías y artículos. Lo que cambies aquí se ve en el pedido y en el mensaje al proveedor.</p></div>`;
       h += `<div class="sec"><h2>Unidades</h2><span>${this.unidades().length}</span></div>
-        <div class="pad"><div class="opciones">${this.unidades().map((u) => `<button class="chip" data-act="m:uni-borrar" data-id="${esc(u)}">${esc(u)} <span style="color:#FF8F84;margin-left:4px">✕</span></button>`).join("")}</div>
-        <div style="display:grid;grid-template-columns:1fr auto;gap:10px;margin-top:10px"><input class="campo" id="uni-n" placeholder="Nueva unidad, ej.: bandeja" autocomplete="off"><button class="btn oro" data-act="m:uni-nueva">Sumar</button></div></div>`;
+        <div class="pad"><div class="opciones">${this.unidades().map((u) => `<button class="chip" data-act="m:uni-borrar" data-id="${esc(u)}">${esc(u)} <span style="color:#FF8F84;display:inline-grid">${P.ICO.x}</span></button>`).join("")}</div>
+        <div style="display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:8px"><input class="campo" id="uni-n" placeholder="Nueva unidad, ej.: bandeja" autocomplete="off"><button class="btn oro" data-act="m:uni-nueva">Sumar</button></div></div>`;
       h += `<div class="sec"><h2>Categorías</h2><span>${p.cats.length}</span></div>`;
       h += `<button class="mas-tarea" data-act="m:cat-nueva">+ Nueva categoría</button>`;
       p.cats.forEach((c) => {
@@ -129,7 +129,7 @@ window.PASE_MODULOS = (P) => {
         h += `<div class="sec"><h2>${esc(c.n)}</h2><span>${xs.length} ${xs.length === 1 ? "artículo" : "artículos"}</span></div>
           <div class="pad" style="display:flex;gap:8px;margin-bottom:8px">${btn("cat-editar", c.id, "Editar categoría")}${btn("cat-borrar", c.id, "Borrar categoría", true)}</div>`;
         h += `<div class="lista">${xs.map((a) => fila(esc(a.n), `${esc(a.u)}${a.medio ? " · admite ½" : ""} · ${a.dias.map((x) => DIAS_C[x]).join(", ") || "sin días"}`,
-          `<div style="display:flex;gap:6px;flex:none">${btn("editar", a.id, "Editar")}${btn("art-borrar", a.id, "Borrar", true)}</div>`)).join("") || `<div class="ajuste"><span class="tx"><small>Sin artículos todavía</small></span></div>`}</div>`;
+          `<div style="display:flex;gap:8px;flex:none">${btn("editar", a.id, "Editar")}${btn("art-borrar", a.id, "Borrar", true)}</div>`)).join("") || `<div class="ajuste"><span class="tx"><small>Sin artículos todavía</small></span></div>`}</div>`;
         h += `<button class="mas-tarea" data-act="m:art-nuevo" data-id="${c.id}">+ Artículo en ${esc(c.n)}</button>`;
       });
       return h;
@@ -172,7 +172,7 @@ window.PASE_MODULOS = (P) => {
       const dias = [...new Set(p.arts.flatMap((a) => a.dias))].sort();
       let prox = ""; for (let k = 1; k <= 7 && !prox; k++) if (dias.includes((hoy + k) % 7)) prox = DIAS_L[(hoy + k) % 7];
       const nb = Object.keys(p.borrador).length;
-      let h = P.puede("admin") ? `<div class="pad" style="margin-top:12px"><button class="btn ancho" data-act="m:admin">Categorías y artículos</button></div>` : "";
+      let h = P.puede("admin") ? `<div class="pad" style="margin-top:16px"><button class="btn ancho" data-act="m:admin">Categorías y artículos</button></div>` : "";
       h += `<div class="tarjeta"><h3>${p.arts.some((a) => a.dias.includes(hoy)) ? `Hoy, ${DIAS_L[hoy]}, es día de pedido` : `Hoy no se pide${prox ? `. El próximo pedido es el ${prox}` : ""}`}</h3>
         <p>Carga lo que hace falta y mándalo por WhatsApp. Los artículos que no se piden hoy aparecen en gris, pero igual puedes sumarlos.</p></div>`;
       h += `<div class="fila-chips">${[{ id: "todas", n: "Todas" }, ...p.cats].map((c) => `<button class="chip${this.filtro === c.id ? " on" : ""}" data-act="m:cat" data-id="${c.id}">${esc(c.n)}</button>`).join("")}</div>`;
@@ -236,7 +236,7 @@ window.PASE_MODULOS = (P) => {
       else if (a === "nuevo" || a === "editar") { if (soloAdmin()) this.hojaArt(a === "editar" ? p.arts.find((x) => x.id === id) : null); }
       else if (a === "enviar") {
         const tx = this.texto();
-        P.hoja(`<h2>Pedido listo</h2><p class="bajada">Revísalo, mándalo y guárdalo para controlar la entrega.</p><div class="pase-doc" style="margin:0 0 18px;white-space:pre-wrap">${esc(tx.replace(/\*/g, ""))}</div>
+        P.hoja(`<h2>Pedido listo</h2><p class="bajada">Revísalo, mándalo y guárdalo para controlar la entrega.</p><div class="pase-doc" style="margin:0 0 16px;white-space:pre-wrap">${esc(tx.replace(/\*/g, ""))}</div>
           <div class="botones"><button class="btn" data-x="c">${P.ICO.copiar}Copiar</button><button class="btn" data-x="w">${P.ICO.wa}WhatsApp</button><button class="btn oro ancho2" data-x="g">Guardar como enviado</button></div>`, (s) => {
           $('[data-x="c"]', s).onclick = () => P.copiar(tx); $('[data-x="w"]', s).onclick = () => P.compartir(tx);
           $('[data-x="g"]', s).onclick = () => {
@@ -265,7 +265,7 @@ window.PASE_MODULOS = (P) => {
       const pintar = () => p.cats.map((c) => { const n = p.arts.filter((a) => a.cat === c.id).length; return `<div class="ajuste"><span class="tx"><b>${esc(c.n)}</b><small>${n} ${n === 1 ? "artículo" : "artículos"}</small></span><button class="mini-btn" style="background:#241F26;color:#F8F4EC" data-ren="${c.id}">Cambiar</button><button class="mini-btn" style="background:transparent;color:#FF8F84" data-del="${c.id}">Quitar</button></div>`; }).join("");
       P.hoja(`<h2>Categorías de pedido</h2><p class="bajada">Agrupan los artículos y ordenan el mensaje que le llega al proveedor.</p>
         <div class="lista" style="margin:0" id="cl">${pintar()}</div>
-        <div style="display:grid;grid-template-columns:1fr auto;gap:10px;margin-top:12px"><input class="campo" id="cn" placeholder="Ej.: Pescadería, Bebidas" autocomplete="off"><button class="btn oro" data-x="add">Crear</button></div>
+        <div style="display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:16px"><input class="campo" id="cn" placeholder="Ej.: Pescadería, Bebidas" autocomplete="off"><button class="btn oro" data-x="add">Crear</button></div>
         <div class="botones"><button class="btn oro ancho2" data-x="ok">Listo</button></div>`, (s) => {
         const enlazar = () => {
           $$("[data-del]", s).forEach((b) => b.onclick = () => {
@@ -277,7 +277,7 @@ window.PASE_MODULOS = (P) => {
           });
           $$("[data-ren]", s).forEach((b) => b.onclick = () => {
             const c = p.cats.find((y) => y.id === b.dataset.ren), fila = b.closest(".ajuste");
-            fila.innerHTML = `<input class="campo" value="${esc(c.n)}" style="flex:1"><button class="mini-btn" style="background:#CFA75E;color:#0C0B0D">Guardar</button>`;
+            fila.innerHTML = `<input class="campo" value="${esc(c.n)}" style="flex:1"><button class="mini-btn">Guardar</button>`;
             const inp = $("input", fila); inp.focus();
             $("button", fila).onclick = () => { const v = inp.value.trim(); if (v) c.n = v; P.guardar(); $("#cl", s).innerHTML = pintar(); enlazar(); };
           });
@@ -297,9 +297,9 @@ window.PASE_MODULOS = (P) => {
       P.hoja(`<h2>${nuevo ? "Nuevo artículo" : esc(a.n)}</h2>
         <label class="lbl">Nombre</label><input class="campo" id="an" value="${esc(a.n)}" placeholder="Ej.: Carne picada">
         <label class="lbl">Unidad de pedido</label><div class="opciones">${[...new Set([...this.unidades(), ...(a.u ? [a.u] : [])])].map((u) => `<button class="chip${u === a.u ? " on" : ""}" data-uu="${esc(u)}">${esc(u)}</button>`).join("")}<button class="chip" data-nu="1">+ Otra</button></div>
-        <input class="campo" id="au" placeholder="Escribe la unidad nueva, ej.: bandeja" autocomplete="off" style="display:none;margin-top:10px">
+        <input class="campo" id="au" placeholder="Escribe la unidad nueva, ej.: bandeja" autocomplete="off" style="display:none;margin-top:8px">
         <label class="lbl">Categoría</label><div class="opciones">${p.cats.map((c) => `<button class="chip${c.id === cat ? " on" : ""}" data-c="${c.id}">${esc(c.n)}</button>`).join("")}<button class="chip" data-nc="1">+ Nueva</button></div>
-        <input class="campo" id="anc" placeholder="Nombre de la categoría nueva, ej.: Pescadería" autocomplete="off" style="display:none;margin-top:10px">
+        <input class="campo" id="anc" placeholder="Nombre de la categoría nueva, ej.: Pescadería" autocomplete="off" style="display:none;margin-top:8px">
         <label class="lbl">Días en que se puede pedir</label><div class="opciones">${chipsDias(dias, "data-d")}</div>
         <label class="lbl">Medias unidades</label><div class="opciones"><button class="chip${medio ? " on" : ""}" data-medio="1">Se puede pedir media unidad (½)</button></div>
         <div class="botones"><button class="btn" data-x="no">Cancelar</button><button class="btn oro" data-x="si">Guardar</button></div>${nuevo ? "" : `<button class="borrar" data-x="del">Quitar este artículo</button>`}`, (s) => {
@@ -347,7 +347,7 @@ window.PASE_MODULOS = (P) => {
         const g = xs.filter((x) => this.estado(x) === k); if (!g.length) return;
         h += sec(t, g.length) + `<div class="lista">${g.map((x) => fila(`${k === "vencido" ? '<span style="color:#FF8F84">● </span>' : k === "hoy" ? '<span style="color:#EEE3A1">● </span>' : ""}${esc(x.n)}`,
           `${esc(P.partida(x.partida).n)} · lo hizo ${esc(x.quien)} el ${fecha(x.hecho)} · vence ${fecha(x.vence)}`,
-          `<button class="mini-btn" data-act="m:usado" data-id="${x.id}">Usado</button><button class="mini-btn" style="background:transparent;color:#FF8F84;margin-left:4px" data-act="m:tirar" data-id="${x.id}">Tirar</button>`)).join("")}</div>`;
+          `<button class="mini-btn" data-act="m:usado" data-id="${x.id}">Usado</button><button class="mini-btn" style="background:transparent;color:#FF8F84;margin-left:8px" data-act="m:tirar" data-id="${x.id}">Tirar</button>`)).join("")}</div>`;
       });
       h += botonMas("nueva", "Nueva etiqueta");
       return h;
@@ -376,7 +376,7 @@ window.PASE_MODULOS = (P) => {
           P.guardar(); P.refrescar();
           const tx = `${n.toUpperCase()}\nElaborado: ${fecha(ahora)} ${hora(ahora)}\nVence: ${fecha(x.vence)}\nPor: ${P.quien()}`;
           P.hoja(`<h2>Etiqueta lista</h2><p class="bajada">Cópiala en la cinta o en el rótulo del envase.</p>
-            <div class="pase-doc" style="margin:0 0 18px;font-size:16px;white-space:pre-wrap;text-align:center">${esc(tx)}</div>
+            <div class="pase-doc" style="margin:0 0 16px;font-size:16px;white-space:pre-wrap;text-align:center">${esc(tx)}</div>
             <div class="botones"><button class="btn" data-x="c">${P.ICO.copiar}Copiar</button><button class="btn oro" data-x="ok">Listo</button></div>`, (s2) => {
             $('[data-x="c"]', s2).onclick = () => P.copiar(tx); $('[data-x="ok"]', s2).onclick = P.cerrar;
           });
@@ -421,7 +421,7 @@ window.PASE_MODULOS = (P) => {
       const ACC = ["Cerré bien la puerta", "Moví la mercadería", "Avisé a mantenimiento", "Bajé el termostato"];
       let acc = "";
       P.hoja(`<h2>${esc(e.n)}</h2><p class="bajada">Rango correcto: ${e.min} a ${e.max} °C.</p>
-        <div class="paso" style="justify-content:center;gap:10px"><button data-s="-1" style="width:56px;height:56px">−</button><input id="tv" inputmode="decimal" value="${v}" style="width:110px;height:56px;font-size:26px"><button data-s="1" style="width:56px;height:56px">+</button></div>
+        <div class="paso" style="justify-content:center;gap:8px"><button data-s="-1" style="width:56px;height:56px">−</button><input id="tv" inputmode="decimal" value="${v}" style="width:110px;height:56px;font-size:26px"><button data-s="1" style="width:56px;height:56px">+</button></div>
         <div id="ta" style="display:none"><label class="lbl" style="color:#FF8F84">Está fuera de rango. ¿Qué hiciste?</label><div class="opciones">${ACC.map((x) => `<button class="chip" data-a="${esc(x)}">${esc(x)}</button>`).join("")}</div>
         <input class="campo" id="to" placeholder="Otra cosa" style="margin-top:8px"></div>
         <div class="botones"><button class="btn" data-x="no">Cancelar</button><button class="btn oro" data-x="si">Anotar</button></div>
@@ -446,8 +446,8 @@ window.PASE_MODULOS = (P) => {
       const nuevo = !e; e = e || { n: "", tipo: "frio", min: 0, max: 5 };
       P.hoja(`<h2>${nuevo ? "Nuevo equipo" : esc(e.n)}</h2>
         <label class="lbl">Nombre</label><input class="campo" id="en" value="${esc(e.n)}" placeholder="Ej.: Cámara de verduras">
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label class="lbl">Mínimo °C</label><input class="campo" id="emi" inputmode="decimal" value="${e.min}"></div><div><label class="lbl">Máximo °C</label><input class="campo" id="ema" inputmode="decimal" value="${e.max}"></div></div>
-        <div class="opciones" style="margin-top:10px"><button class="chip" data-r="0,4">Cámara 0 a 4</button><button class="chip" data-r="0,5">Heladera 0 a 5</button><button class="chip" data-r="-25,-18">Freezer −25 a −18</button><button class="chip" data-r="65,90">Baño maría 65 a 90</button></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><label class="lbl">Mínimo °C</label><input class="campo" id="emi" inputmode="decimal" value="${e.min}"></div><div><label class="lbl">Máximo °C</label><input class="campo" id="ema" inputmode="decimal" value="${e.max}"></div></div>
+        <div class="opciones" style="margin-top:8px"><button class="chip" data-r="0,4">Cámara 0 a 4</button><button class="chip" data-r="0,5">Heladera 0 a 5</button><button class="chip" data-r="-25,-18">Freezer −25 a −18</button><button class="chip" data-r="65,90">Baño maría 65 a 90</button></div>
         <div class="botones"><button class="btn" data-x="no">Cancelar</button><button class="btn oro" data-x="si">Guardar</button></div>${nuevo ? "" : `<button class="borrar" data-x="del">Quitar este equipo</button>`}`, (s) => {
         $$("[data-r]", s).forEach((b) => b.onclick = () => { const [a, z] = b.dataset.r.split(","); $("#emi", s).value = a; $("#ema", s).value = z; });
         $('[data-x="no"]', s).onclick = P.cerrar;
@@ -517,7 +517,7 @@ window.PASE_MODULOS = (P) => {
       const max = Math.max(1, ...por.map((m) => m.k));
       let h = `<div class="tarjeta"><h3>${s.length ? `${s.length} ${s.length === 1 ? "registro" : "registros"} en 7 días${total ? ` · ${pesos(total)}` : ""}` : "Sin mermas en 7 días"}</h3>
         <p>Lo que se tira cuesta plata. Anotarlo muestra dónde se pierde y qué conviene producir en menor cantidad.</p>
-        ${por.map((m) => `<div style="margin-top:10px"><div style="display:flex;justify-content:space-between;font-size:13px;color:#BFB5AA"><span>${m.n}</span><b style="font-family:Mono;color:#F8F4EC">${m.k}</b></div><div class="barra"><i style="width:${(m.k / max) * 100}%;background:#D23A30"></i></div></div>`).join("")}</div>`;
+        ${por.map((m) => `<div style="margin-top:8px"><div style="display:flex;justify-content:space-between;font-size:13px;color:#BFB5AA"><span>${m.n}</span><b style="font-family:Mono;color:#F8F4EC">${m.k}</b></div><div class="barra"><i style="width:${(m.k / max) * 100}%;background:#D23A30"></i></div></div>`).join("")}</div>`;
       const ult = D().mermas.slice().sort((a, b) => b.ts - a.ts).slice(0, 20);
       h += sec("Últimas mermas") + (ult.length ? `<div class="lista">${ult.map((m) => fila(`${esc(m.n)} · ${m.cant} ${esc(m.u)}`, `${esc((MOTIVOS.find((x) => x.id === m.motivo) || MOTIVOS[5]).n)} · ${esc(m.quien)} · ${fecha(m.ts)}${m.costo ? ` · ${pesos(m.costo)}` : ""}`)).join("")}</div>` : vacio("Todavía no hay mermas anotadas."));
       h += botonMas("nueva", "Anotar una merma");
@@ -529,7 +529,7 @@ window.PASE_MODULOS = (P) => {
       const sug = [...new Set([...D().productos.map((p) => p.n), ...D().recetas.map((r) => r.n), ...D().pedidos.arts.map((x) => x.n)])];
       P.hoja(`<h2>Anotar merma</h2><p class="bajada">Qué se tiró, cuánto y por qué.</p>
         <label class="lbl">Qué</label><input class="campo" id="mn" list="msug" value="${esc(o.n || "")}" placeholder="Ej.: Milanesa" autocomplete="off"><datalist id="msug">${sug.map((n) => `<option value="${esc(n)}">`).join("")}</datalist>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label class="lbl">Cantidad</label><input class="campo" id="mc" inputmode="decimal" value="1"></div><div><label class="lbl">Costo aproximado</label><input class="campo" id="mp" inputmode="numeric" placeholder="Opcional"></div></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><label class="lbl">Cantidad</label><input class="campo" id="mc" inputmode="decimal" value="1"></div><div><label class="lbl">Costo aproximado</label><input class="campo" id="mp" inputmode="numeric" placeholder="Opcional"></div></div>
         <label class="lbl">Unidad</label><div class="opciones">${["porc.", "u", "kg", "lt"].map((x) => `<button class="chip${x === u ? " on" : ""}" data-u="${x}">${x}</button>`).join("")}</div>
         <label class="lbl">Motivo</label><div class="opciones">${MOTIVOS.map((m) => `<button class="chip${m.id === motivo ? " on" : ""}" data-m="${m.id}">${m.n}</button>`).join("")}</div>
         <div class="botones"><button class="btn" data-x="no">Cancelar</button><button class="btn rojo" data-x="si">Anotar</button></div>`, (s) => {
@@ -571,8 +571,8 @@ window.PASE_MODULOS = (P) => {
       const x = D().procesos.find((y) => y.id === el.dataset.id);
       if (a === "ver") {
         P.hoja(`<h2>${esc(x.n)}</h2><p class="bajada">${esc(P.partida(x.partida).n)} · actualizado por ${esc(x.quien)} el ${fecha(x.ts)}</p>
-          ${x.foto ? `<img src="${x.foto}" alt="" style="width:100%;border-radius:16px;margin-bottom:12px">` : ""}
-          <ol style="margin:0;padding-left:22px;font-size:16px;line-height:1.5">${x.pasos.map((p) => `<li style="margin-bottom:10px">${esc(p)}</li>`).join("")}</ol>
+          ${x.foto ? `<img src="${x.foto}" alt="" style="width:100%;border-radius:16px;margin-bottom:16px">` : ""}
+          <ol style="margin:0;padding-left:24px;font-size:16px;line-height:1.5">${x.pasos.map((p) => `<li style="margin-bottom:8px">${esc(p)}</li>`).join("")}</ol>
           <div class="botones"><button class="btn" data-x="c">${P.ICO.copiar}Copiar</button><button class="btn oro" data-x="ok">Listo</button></div>${P.puede("admin") ? `<button class="borrar" data-x="e" style="color:#BFB5AA">Editar el proceso</button>` : ""}`, (s) => {
           $('[data-x="c"]', s).onclick = () => P.copiar(`${x.n}\n` + x.pasos.map((p, i) => `${i + 1}. ${p}`).join("\n"));
           $('[data-x="ok"]', s).onclick = P.cerrar; const e = $('[data-x="e"]', s); if (e) e.onclick = () => this.editar(x);
@@ -586,11 +586,11 @@ window.PASE_MODULOS = (P) => {
         <label class="lbl">Nombre</label><input class="campo" id="pn" value="${esc(x.n)}" placeholder="Ej.: Apertura de la plaza fría">
         <label class="lbl">Partida</label><div class="opciones">${P.partidas.map((p) => `<button class="chip${p.id === part ? " on" : ""}" data-p="${p.id}" style="--c:${p.c}"><span class="pt"></span>${p.n}</button>`).join("")}</div>
         <label class="lbl">Pasos, uno por línea</label><textarea class="campo" id="pp" style="min-height:160px" placeholder="Prender la plancha&#10;Limpiar con el raspín&#10;...">${esc(x.pasos.join("\n"))}</textarea>
-        <label class="lbl">Foto</label><div id="pf">${foto ? `<img src="${foto}" alt="" style="width:100%;border-radius:14px">` : ""}</div>
+        <label class="lbl">Foto</label><div id="pf">${foto ? `<img src="${foto}" alt="" style="width:100%;border-radius:16px">` : ""}</div>
         <label class="btn ancho" style="margin-top:8px">Elegir una foto<input type="file" accept="image/*" id="pi" style="display:none"></label>
         <div class="botones"><button class="btn" data-x="no">Cancelar</button><button class="btn oro" data-x="si">Guardar</button></div>${nuevo ? "" : `<button class="borrar" data-x="del">Quitar este proceso</button>`}`, (s) => {
         $$("[data-p]", s).forEach((b) => b.onclick = () => { part = b.dataset.p; $$("[data-p]", s).forEach((y) => y.classList.toggle("on", y === b)); });
-        $("#pi", s).onchange = (ev) => { const f = ev.target.files[0]; if (!f) return; achicarFoto(f, (u) => { if (!u) return P.toast("No pude leer esa foto"); foto = u; $("#pf", s).innerHTML = `<img src="${u}" alt="" style="width:100%;border-radius:14px">`; }); };
+        $("#pi", s).onchange = (ev) => { const f = ev.target.files[0]; if (!f) return; achicarFoto(f, (u) => { if (!u) return P.toast("No pude leer esa foto"); foto = u; $("#pf", s).innerHTML = `<img src="${u}" alt="" style="width:100%;border-radius:16px">`; }); };
         $('[data-x="no"]', s).onclick = P.cerrar;
         $('[data-x="si"]', s).onclick = () => {
           const n = $("#pn", s).value.trim(), pasos = $("#pp", s).value.split("\n").map((l) => l.replace(/^\s*\d+[.)-]\s*/, "").trim()).filter(Boolean);
@@ -621,16 +621,16 @@ window.PASE_MODULOS = (P) => {
       const lunes = (() => { const d = new Date(Date.now() - 6 * 3600e3); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; })();
       const dias = [...Array(7)].map((_, i) => { const d = new Date(lunes); d.setDate(lunes.getDate() + i); return d; });
       const key = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-      r += sec("La semana") + `<div class="tarjeta" style="padding:12px;overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12.5px">
-        <tr><th></th>${dias.map((d) => `<th style="font-family:Mono;color:#877B71;font-weight:700;padding:4px 2px">${DIAS_C[d.getDay()].slice(0, 2)}</th>`).join("")}</tr>
-        ${D().limpieza.tareas.map((x) => `<tr><td style="padding:6px 6px 6px 0;color:#BFB5AA;max-width:130px">${esc(x.n)}</td>${dias.map((d) => {
+      r += sec("La semana") + `<div class="tarjeta" style="padding:16px;overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:12.5px">
+        <tr><th></th>${dias.map((d) => `<th style="font-family:Mono;color:#877B71;font-weight:700;padding:8px 0">${DIAS_C[d.getDay()].slice(0, 2)}</th>`).join("")}</tr>
+        ${D().limpieza.tareas.map((x) => `<tr><td style="padding:8px 8px 8px 0;color:#BFB5AA;max-width:130px">${esc(x.n)}</td>${dias.map((d) => {
           if (!x.dias.includes(d.getDay())) return `<td></td>`;
           const hk = D().limpieza.hechas[key(d)] || {}; const ok = Object.keys(hk).some((k) => k.startsWith(x.id));
           const pasado = key(d) < P.hoyK();
-          return `<td style="text-align:center"><span style="display:inline-grid;place-items:center;width:22px;height:22px;border-radius:7px;background:${ok ? "#A6DDBE" : pasado ? "rgba(210,58,48,.35)" : "#241F26"};color:#0C0B0D;font-weight:800">${ok ? "✓" : ""}</span></td>`;
+          return `<td style="text-align:center"><span style="display:inline-grid;place-items:center;width:22px;height:22px;border-radius:8px;background:${ok ? "#A6DDBE" : pasado ? "rgba(210,58,48,.35)" : "#241F26"};color:#0C0B0D;font-weight:800">${ok ? "✓" : ""}</span></td>`;
         }).join("")}</tr>`).join("")}</table></div>`;
       r += botonMas("nueva", "Agregar una limpieza");
-      if (D().limpieza.tareas.length && P.puede("admin")) r += `<div class="lista" style="margin-top:12px">${D().limpieza.tareas.map((x) => fila(esc(x.n), `${x.dias.map((d) => DIAS_C[d]).join(", ")} · ${x.turno === "ambos" ? "los dos turnos" : "turno " + x.turno}`, `<button class="mini-btn" style="background:transparent;color:#FF8F84" data-act="m:quitar" data-id="${x.id}">Quitar</button>`)).join("")}</div>`;
+      if (D().limpieza.tareas.length && P.puede("admin")) r += `<div class="lista" style="margin-top:16px">${D().limpieza.tareas.map((x) => fila(esc(x.n), `${x.dias.map((d) => DIAS_C[d]).join(", ")} · ${x.turno === "ambos" ? "los dos turnos" : "turno " + x.turno}`, `<button class="mini-btn" style="background:transparent;color:#FF8F84" data-act="m:quitar" data-id="${x.id}">Quitar</button>`)).join("")}</div>`;
       return r;
     },
     accion(a, el) {
@@ -682,8 +682,8 @@ window.PASE_MODULOS = (P) => {
       const f = (n) => (Math.round(n * 100) / 100).toLocaleString("es-AR");
       P.hoja(`<h2>${esc(r.n)}</h2><p class="bajada">Rinde ${r.rinde} ${esc(r.u)}${c ? ` · costo total ${pesos(c)} · ${pesos(c / r.rinde)} la porción` : ""}</p>
         <label class="lbl">Hacer para</label><div class="paso"><button data-s="-1">−</button><input id="rp" inputmode="numeric" value="${porc}" style="width:70px"><button data-s="1">+</button><span style="margin-left:8px;color:#BFB5AA">${esc(r.u)}</span></div>
-        <div class="lista" style="margin:14px 0 0">${r.ings.map((i) => fila(esc(i.n), num(i.precio) ? pesos(num(i.cant) * k * num(i.precio)) : "", `<b style="font-family:Mono">${f(num(i.cant) * k)} ${esc(i.u)}</b>`)).join("")}</div>
-        ${c && k !== 1 ? `<p class="bajada" style="margin-top:10px">Costo de esta tanda: <b style="color:#F2DDAA">${pesos(c * k)}</b></p>` : ""}
+        <div class="lista" style="margin:16px 0 0">${r.ings.map((i) => fila(esc(i.n), num(i.precio) ? pesos(num(i.cant) * k * num(i.precio)) : "", `<b style="font-family:Mono">${f(num(i.cant) * k)} ${esc(i.u)}</b>`)).join("")}</div>
+        ${c && k !== 1 ? `<p class="bajada" style="margin-top:8px">Costo de esta tanda: <b style="color:#F8F4EC">${pesos(c * k)}</b></p>` : ""}
         ${r.pasos ? `<label class="lbl">Elaboración</label><p style="margin:0;white-space:pre-wrap">${esc(r.pasos)}</p>` : ""}${r.notas ? `<label class="lbl">Notas</label><p style="margin:0">${esc(r.notas)}</p>` : ""}
         <div class="botones"><button class="btn" data-x="c">${P.ICO.copiar}Copiar</button><button class="btn oro" data-x="ok">Listo</button></div>${P.puede("admin") ? `<button class="borrar" data-x="e" style="color:#BFB5AA">Editar la receta</button>` : ""}`, (s) => {
         const inp = $("#rp", s);
@@ -696,15 +696,15 @@ window.PASE_MODULOS = (P) => {
     editar(r) {
       const nuevo = !r; r = r || { n: "", cat: "", rinde: 10, u: "porc.", ings: [{ n: "", cant: "", u: "kg", precio: "" }], pasos: "", notas: "" };
       const ings = r.ings.map((i) => ({ ...i }));
-      const filaIng = (i, k) => `<div style="display:grid;grid-template-columns:2fr 1fr 1fr 1.3fr auto;gap:6px;margin-bottom:6px" data-ing="${k}">
-        <input class="campo" style="padding:10px" data-f="n" value="${esc(i.n)}" placeholder="Ingrediente"><input class="campo" style="padding:10px" data-f="cant" inputmode="decimal" value="${esc(i.cant)}" placeholder="Cant.">
-        <input class="campo" style="padding:10px" data-f="u" value="${esc(i.u)}" placeholder="kg"><input class="campo" style="padding:10px" data-f="precio" inputmode="decimal" value="${esc(i.precio)}" placeholder="$ por u.">
-        <button class="mini-btn" style="background:transparent;color:#FF8F84;padding:0 6px" data-q="${k}" aria-label="Quitar">×</button></div>`;
+      const filaIng = (i, k) => `<div style="display:grid;grid-template-columns:2fr 1fr 1fr 1.3fr auto;gap:8px;margin-bottom:8px" data-ing="${k}">
+        <input class="campo" style="padding:8px" data-f="n" value="${esc(i.n)}" placeholder="Ingrediente"><input class="campo" style="padding:8px" data-f="cant" inputmode="decimal" value="${esc(i.cant)}" placeholder="Cant.">
+        <input class="campo" style="padding:8px" data-f="u" value="${esc(i.u)}" placeholder="kg"><input class="campo" style="padding:8px" data-f="precio" inputmode="decimal" value="${esc(i.precio)}" placeholder="$ por u.">
+        <button class="mini-btn" style="background:transparent;color:#FF8F84;padding:0 8px" data-q="${k}" aria-label="Quitar">×</button></div>`;
       P.hoja(`<h2>${nuevo ? "Nueva receta" : "Editar receta"}</h2>
         <label class="lbl">Nombre</label><input class="campo" id="rn" value="${esc(r.n)}" placeholder="Ej.: Flan casero">
-        <div style="display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:10px"><div><label class="lbl">Categoría</label><input class="campo" id="rc" value="${esc(r.cat)}" placeholder="Postres"></div><div><label class="lbl">Rinde</label><input class="campo" id="rr" inputmode="numeric" value="${r.rinde}"></div><div><label class="lbl">Unidad</label><input class="campo" id="ru" value="${esc(r.u)}"></div></div>
+        <div style="display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:8px"><div><label class="lbl">Categoría</label><input class="campo" id="rc" value="${esc(r.cat)}" placeholder="Postres"></div><div><label class="lbl">Rinde</label><input class="campo" id="rr" inputmode="numeric" value="${r.rinde}"></div><div><label class="lbl">Unidad</label><input class="campo" id="ru" value="${esc(r.u)}"></div></div>
         <label class="lbl">Ingredientes · el precio es por unidad (por kg, por lt)</label><div id="ri">${ings.map(filaIng).join("")}</div>
-        <button class="mas-tarea" style="width:100%;margin:4px 0 0" data-x="add">+ Ingrediente</button>
+        <button class="mas-tarea" style="width:100%;margin:8px 0 0" data-x="add">+ Ingrediente</button>
         <label class="lbl">Elaboración</label><textarea class="campo" id="rpa">${esc(r.pasos)}</textarea>
         <label class="lbl">Notas</label><input class="campo" id="rno" value="${esc(r.notas)}" placeholder="Porción de 200 g">
         <div class="botones"><button class="btn" data-x="no">Cancelar</button><button class="btn oro" data-x="si">Guardar</button></div>${nuevo ? "" : `<button class="borrar" data-x="del">Quitar esta receta</button>`}`, (s) => {
@@ -776,27 +776,27 @@ window.PASE_MODULOS = (P) => {
     celda(e, c, d) {
       const a = this.ausencia(e.id, d, !P.puede("admin"));
       if (a) { const t = AUS.find((x) => x.id === a.tipo); return P.puede("admin") ? { tx: t.n + (a.oculta ? " ·" : ""), c: t.c } : { tx: "No está", c: "#877B71" }; }
-      return c.t === "F" ? { tx: "Franco", c: "#C8BFEF" } : { tx: `${corto(c.e)}–${corto(c.s)}`, c: "#F8F4EC" };
+      return c.t === "F" ? { tx: "Franco", c: "#877B71" } : { tx: `${corto(c.e)}–${corto(c.s)}`, c: "#F8F4EC" };
     },
     render() {
       const H = this.H(), lun = lunesDe(this.off), dias = diasDe(lun), w = this.semana(), cob = this.cobertura(), adm = P.puede("admin");
       const hoyK = clave(new Date(Date.now() - 6 * 3600e3));
       let h = `<div class="fila-chips"><button class="chip" data-act="m:sem" data-d="-1">‹</button><button class="chip on">Semana del ${fecha(lun.getTime())}</button><button class="chip" data-act="m:sem" data-d="1">›</button>${this.off ? `<button class="chip" data-act="m:sem" data-d="0">Esta semana</button>` : ""}</div>`;
-      h += sec("Gente por turno", `mínimo AM ${H.min.AM} · PM ${H.min.PM}`) + `<div class="tarjeta" style="margin-top:0;padding:12px"><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center">${dias.map((d, i) => {
+      h += sec("Gente por turno", `mínimo AM ${H.min.AM} · PM ${H.min.PM}`) + `<div class="tarjeta" style="margin-top:0;padding:16px"><div style="display:grid;grid-template-columns:repeat(7,1fr);gap:8px;text-align:center">${dias.map((d, i) => {
         const bajo = (t) => cob[i][t] < H.min[t];
-        return `<div style="border-radius:12px;padding:6px 0;background:${clave(d) === hoyK ? "#241F26" : "transparent"}"><small style="display:block;color:#877B71;font-weight:700">${DIAS_C[d.getDay()]} ${d.getDate()}</small>
-          <b style="display:block;font-family:Mono;color:${bajo("AM") ? "#FF8F84" : "#F8F4EC"}">${cob[i].AM}</b><b style="display:block;font-family:Mono;color:${bajo("PM") ? "#FF8F84" : "#CFA75E"}">${cob[i].PM}</b></div>`;
+        return `<div style="border-radius:12px;padding:8px 0;background:${clave(d) === hoyK ? "#241F26" : "transparent"}"><small style="display:block;color:#877B71;font-weight:700">${DIAS_C[d.getDay()]} ${d.getDate()}</small>
+          <b style="display:block;font-family:Mono;color:${bajo("AM") ? "#FF8F84" : "#F8F4EC"}">${cob[i].AM}</b><b style="display:block;font-family:Mono;color:${bajo("PM") ? "#FF8F84" : "#BFB5AA"}">${cob[i].PM}</b></div>`;
       }).join("")}</div><p style="font-size:12.5px;margin-top:8px">Arriba la mañana, abajo la noche. En rojo, los días que quedan cortos.</p></div>`;
       h += sec("La semana", adm ? "toca un día para cambiarlo" : "") + `<div class="tarjeta" style="padding:8px;overflow-x:auto"><table style="border-collapse:collapse;font-size:12.5px;min-width:600px;width:100%;table-layout:fixed"><colgroup><col style="width:72px">${dias.map(() => "<col>").join("")}<col style="width:34px"></colgroup>
-        <tr><th style="text-align:left;padding:6px;color:#877B71">Persona</th>${dias.map((d) => `<th style="padding:6px 2px;color:#877B71;font-family:Mono">${DIAS_C[d.getDay()]}</th>`).join("")}<th style="color:#877B71">Hs</th></tr>
+        <tr><th style="text-align:left;padding:8px;color:#877B71">Persona</th>${dias.map((d) => `<th style="padding:8px 0;color:#877B71;font-family:Mono">${DIAS_C[d.getDay()]}</th>`).join("")}<th style="color:#877B71">Hs</th></tr>
         ${D().equipo.map((e) => {
           let horas = 0;
           const tds = dias.map((d, i) => { const c = w[e.id][i], x = this.celda(e, c, d); if (c.t === "T" && !this.ausencia(e.id, d, !adm)) { let q = hs(c.s) - hs(c.e); if (q < 0) q += 24; horas += q; }
-            return `<td style="padding:2px"><button ${adm ? `data-act="m:celda" data-p="${e.id}" data-i="${i}"` : ""} style="width:100%;min-height:38px;border-radius:9px;background:${c.t === "F" || this.ausencia(e.id, d, !adm) ? "rgba(200,191,239,.12)" : "#241F26"};color:${x.c};font-weight:700;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px">${esc(x.tx)}</button></td>`; }).join("");
-          return `<tr><td style="padding:4px 6px;font-weight:700;white-space:nowrap">${esc(e.n)}<small style="display:block;color:#877B71;font-weight:600">${e.turno === "ambos" ? "AM y PM" : e.turno}</small></td>${tds}<td style="text-align:center;font-family:Mono;color:#BFB5AA">${Math.round(horas)}</td></tr>`;
+            return `<td style="padding:0"><button ${adm ? `data-act="m:celda" data-p="${e.id}" data-i="${i}"` : ""} style="width:100%;min-height:38px;border-radius:8px;background:${c.t === "F" || this.ausencia(e.id, d, !adm) ? "rgba(200,191,239,.12)" : "#241F26"};color:${x.c};font-weight:700;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px">${esc(x.tx)}</button></td>`; }).join("");
+          return `<tr><td style="padding:8px 8px;font-weight:700;white-space:nowrap">${esc(e.n)}<small style="display:block;color:#877B71;font-weight:600">${e.turno === "ambos" ? "AM y PM" : e.turno}</small></td>${tds}<td style="text-align:center;font-family:Mono;color:#BFB5AA">${Math.round(horas)}</td></tr>`;
         }).join("")}</table></div>`;
       if (adm) {
-        h += `<div class="pad" style="margin-top:14px"><button class="btn ancho" data-act="m:turnos">Horarios de la cocina</button></div>`;
+        h += `<div class="pad" style="margin-top:16px"><button class="btn ancho" data-act="m:turnos">Horarios de la cocina</button></div>`;
         h += `<div class="dos-btn"><button class="btn" data-act="m:repetir">Repetir la anterior</button><button class="btn" data-act="m:minimos">Mínimos por turno</button></div>`;
         const hoy = clave(new Date()), xs = H.ausencias.filter((a) => a.hasta >= hoy).sort((a, b) => a.desde.localeCompare(b.desde));
         const nombre = (id) => (D().equipo.find((e) => e.id === id) || { n: "Alguien que ya no está" }).n;
@@ -853,7 +853,7 @@ window.PASE_MODULOS = (P) => {
       if (a === "sem") { this.off = el.dataset.d === "0" ? 0 : this.off + +el.dataset.d; P.refrescar(); }
       else if (a === "wa" || a === "imagen") {
         P.hoja(`<h2>${a === "wa" ? "Compartir como texto" : "Compartir imagen"}</h2><p class="bajada">Elige qué turno va. Cada uno sale con su gente y sus horarios.</p>
-          <div style="display:grid;gap:10px"><button class="btn" data-q="AM">Turno mañana (AM)</button><button class="btn" data-q="PM">Turno noche (PM)</button><button class="btn oro" data-q="">Los dos juntos</button></div>`, (s) => {
+          <div style="display:grid;gap:8px"><button class="btn" data-q="AM">Turno mañana (AM)</button><button class="btn" data-q="PM">Turno noche (PM)</button><button class="btn oro" data-q="">Los dos juntos</button></div>`, (s) => {
           $$("[data-q]", s).forEach((b) => b.onclick = () => { P.cerrar(); const t = b.dataset.q; setTimeout(() => a === "wa" ? P.compartir(this.texto(t)) : this.mostrarImagen(t), 250); });
         });
       }
@@ -863,7 +863,7 @@ window.PASE_MODULOS = (P) => {
         H.semanas[clave(lunesDe(this.off))] = JSON.parse(JSON.stringify(prev)); P.guardar(); P.refrescar(); P.toast("Copié la semana anterior");
       } else if (a === "minimos") {
         P.hoja(`<h2>Mínimo de gente por turno</h2><p class="bajada">Si un día queda con menos, lo marco en rojo y te aviso en Turno.</p>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label class="lbl">Mañana</label><input class="campo" id="ma" inputmode="numeric" value="${H.min.AM}"></div><div><label class="lbl">Noche</label><input class="campo" id="mp" inputmode="numeric" value="${H.min.PM}"></div></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><label class="lbl">Mañana</label><input class="campo" id="ma" inputmode="numeric" value="${H.min.AM}"></div><div><label class="lbl">Noche</label><input class="campo" id="mp" inputmode="numeric" value="${H.min.PM}"></div></div>
           <div class="botones"><button class="btn" data-x="no">Cancelar</button><button class="btn oro" data-x="si">Guardar</button></div>`, (s) => {
           $('[data-x="no"]', s).onclick = P.cerrar;
           $('[data-x="si"]', s).onclick = () => { H.min = { AM: Math.max(0, parseInt($("#ma", s).value, 10) || 0), PM: Math.max(0, parseInt($("#mp", s).value, 10) || 0) }; P.guardar(); P.cerrar(); P.refrescar(); };
@@ -877,19 +877,19 @@ window.PASE_MODULOS = (P) => {
     mostrarImagen(t) {
       const img = this.imagen(t);
       if (P.compartirImagen) { P.compartirImagen(img); return; }
-      P.hoja(`<h2>Horarios${t ? " " + this.nombreT(t) : " de la semana"}</h2><p class="bajada">Mantén apretada la imagen para guardarla. En la app instalada se comparte directo.</p><img src="${img}" alt="Horarios de la semana" style="width:100%;border-radius:14px"><div class="botones"><button class="btn oro ancho2" data-x="ok">Listo</button></div>`, (s) => { $('[data-x="ok"]', s).onclick = P.cerrar; });
+      P.hoja(`<h2>Horarios${t ? " " + this.nombreT(t) : " de la semana"}</h2><p class="bajada">Mantén apretada la imagen para guardarla. En la app instalada se comparte directo.</p><img src="${img}" alt="Horarios de la semana" style="width:100%;border-radius:16px"><div class="botones"><button class="btn oro ancho2" data-x="ok">Listo</button></div>`, (s) => { $('[data-x="ok"]', s).onclick = P.cerrar; });
     },
     hojaTurnos() {
       const H = this.turnos(); let aplicar = false;
       const rap = H.rapidos.map((r) => r.slice());
-      const pintar = () => rap.map(([x, y], k) => `<button class="chip" data-qr="${k}">${corto(x)} a ${corto(y)} <span style="color:#FF8F84;margin-left:4px">✕</span></button>`).join("") || `<small style="color:#877B71">No hay horarios rápidos</small>`;
-      const par = (id, [x, y]) => `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label class="lbl">Entra</label><input type="time" class="campo" id="${id}e" value="${x}" style="font-family:Mono"></div><div><label class="lbl">Sale</label><input type="time" class="campo" id="${id}s" value="${y}" style="font-family:Mono"></div></div>`;
+      const pintar = () => rap.map(([x, y], k) => `<button class="chip" data-qr="${k}">${corto(x)} a ${corto(y)} <span style="color:#FF8F84;display:inline-grid">${P.ICO.x}</span></button>`).join("") || `<small style="color:#877B71">No hay horarios rápidos</small>`;
+      const par = (id, [x, y]) => `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><label class="lbl">Entra</label><input type="time" class="campo" id="${id}e" value="${x}" style="font-family:Mono"></div><div><label class="lbl">Sale</label><input type="time" class="campo" id="${id}s" value="${y}" style="font-family:Mono"></div></div>`;
       P.hoja(`<h2>Horarios de la cocina</h2><p class="bajada">El de cada turno es el que trae cada persona al armar una semana nueva. Los rápidos son los botones para tocar en cada día.</p>
         <label class="lbl" style="color:#F8F4EC">Turno mañana (AM)</label>${par("ba", H.base.AM)}
-        <label class="lbl" style="color:#F8F4EC;margin-top:14px">Turno noche (PM)</label>${par("bp", H.base.PM)}
+        <label class="lbl" style="color:#F8F4EC;margin-top:16px">Turno noche (PM)</label>${par("bp", H.base.PM)}
         <label class="lbl" style="margin-top:16px">Horarios rápidos</label><div class="opciones" id="qr">${pintar()}</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-top:10px;align-items:end"><input type="time" class="campo" id="qe" value="08:00" style="font-family:Mono"><input type="time" class="campo" id="qs" value="17:00" style="font-family:Mono"><button class="btn oro" data-x="qadd">Sumar</button></div>
-        <div class="opciones" style="margin-top:14px"><button class="chip" data-ap="1">Aplicar también a esta semana (no toca los francos)</button></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-top:8px;align-items:end"><input type="time" class="campo" id="qe" value="08:00" style="font-family:Mono"><input type="time" class="campo" id="qs" value="17:00" style="font-family:Mono"><button class="btn oro" data-x="qadd">Sumar</button></div>
+        <div class="opciones" style="margin-top:16px"><button class="chip" data-ap="1">Aplicar también a esta semana (no toca los francos)</button></div>
         <div class="botones"><button class="btn" data-x="no">Cancelar</button><button class="btn oro" data-x="si">Guardar</button></div>`, (s) => {
         const enlazar = () => $$("[data-qr]", s).forEach((b) => b.onclick = () => { rap.splice(+b.dataset.qr, 1); $("#qr", s).innerHTML = pintar(); enlazar(); });
         enlazar();
@@ -920,9 +920,9 @@ window.PASE_MODULOS = (P) => {
       const a = this.ausencia(pid, d);
       P.hoja(`<h2>${esc(e.n)} · ${DIAS_L[d.getDay()]} ${d.getDate()}</h2>${a ? `<p class="bajada" style="color:#FF8F84">Ese día tiene ${AUS.find((t) => t.id === a.tipo).n.toLowerCase()} cargada.</p>` : `<p class="bajada">Elige si trabaja o tiene franco.</p>`}
         <div class="segm"><button data-t="T" class="${tipo === "T" ? "on" : ""}">Trabaja</button><button data-t="F" class="${tipo === "F" ? "on" : ""}">Franco</button></div>
-        <div id="hh" style="${tipo === "F" ? "display:none" : ""}"><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label class="lbl">Entra</label><input type="time" class="campo" id="he" value="${c.e || be}" style="font-family:Mono"></div><div><label class="lbl">Sale</label><input type="time" class="campo" id="hs" value="${c.s || bs}" style="font-family:Mono"></div></div>
-        <div class="opciones" style="margin-top:10px">${PRE.map(([x, y]) => `<button class="chip" data-pre="${x}|${y}">${corto(x)} a ${corto(y)}</button>`).join("")}</div></div>
-        <div class="opciones" style="margin-top:12px"><button class="chip" data-todos="1">Igual toda la semana (menos francos)</button></div>
+        <div id="hh" style="${tipo === "F" ? "display:none" : ""}"><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><label class="lbl">Entra</label><input type="time" class="campo" id="he" value="${c.e || be}" style="font-family:Mono"></div><div><label class="lbl">Sale</label><input type="time" class="campo" id="hs" value="${c.s || bs}" style="font-family:Mono"></div></div>
+        <div class="opciones" style="margin-top:8px">${PRE.map(([x, y]) => `<button class="chip" data-pre="${x}|${y}">${corto(x)} a ${corto(y)}</button>`).join("")}</div></div>
+        <div class="opciones" style="margin-top:16px"><button class="chip" data-todos="1">Igual toda la semana (menos francos)</button></div>
         <div class="botones"><button class="btn" data-x="no">Cancelar</button><button class="btn oro" data-x="si">Guardar</button></div>`, (s) => {
         $$("[data-t]", s).forEach((b) => b.onclick = () => { tipo = b.dataset.t; $$("[data-t]", s).forEach((y) => y.classList.toggle("on", y === b)); $("#hh", s).style.display = tipo === "F" ? "none" : ""; });
         $$("[data-pre]", s).forEach((b) => b.onclick = () => { const [x, y] = b.dataset.pre.split("|"); $("#he", s).value = x; $("#hs", s).value = y; });
@@ -941,7 +941,7 @@ window.PASE_MODULOS = (P) => {
       P.hoja(`<h2>Licencia, vacaciones o suspensión</h2><p class="bajada">Solo tú ves el motivo. Para el equipo, esos días la persona figura como que no está.</p>
         <label class="lbl">Quién</label><div class="opciones">${D().equipo.map((e) => `<button class="chip" data-p="${e.id}">${esc(e.n)}</button>`).join("")}</div>
         <label class="lbl">Qué es</label><div class="opciones">${AUS.map((t) => `<button class="chip${t.id === tipo ? " on" : ""}" data-t="${t.id}">${t.n}</button>`).join("")}</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label class="lbl">Desde</label><input type="date" class="campo" id="ad" value="${hoy}"></div><div><label class="lbl">Hasta</label><input type="date" class="campo" id="ah" value="${hoy}"></div></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><label class="lbl">Desde</label><input type="date" class="campo" id="ad" value="${hoy}"></div><div><label class="lbl">Hasta</label><input type="date" class="campo" id="ah" value="${hoy}"></div></div>
         <label class="lbl">Nota privada</label><input class="campo" id="an" placeholder="Opcional">
         <label class="lbl">Quién lo ve</label><div class="opciones"><button class="chip" data-oc="1">Que no se vea: en la imagen, el texto y para el equipo sale su horario normal</button></div>
         <div class="botones"><button class="btn" data-x="no">Cancelar</button><button class="btn oro" data-x="si">Guardar</button></div>`, (s) => {
@@ -1001,11 +1001,11 @@ window.PASE_MODULOS = (P) => {
       h += `<div class="tarjeta"><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">${col(pct(r.cumpl.AM) + "%", "tareas AM")}${col(pct(r.cumpl.PM) + "%", "tareas PM")}${col(r.pases.length, "pases dejados")}</div></div>`;
       const barras = (arr, color) => { const mx = Math.max(1, ...arr.map((x) => x[1])); return arr.map(([n, k]) => `<div style="margin-top:8px"><div style="display:flex;justify-content:space-between;font-size:13.5px"><span>${esc(n)}</span><b style="font-family:Mono">${k}</b></div><div class="barra"><i style="width:${(k / mx) * 100}%;background:${color}"></i></div></div>`).join(""); };
       h += sec("Faltantes en servicio", r.falt.length) + (r.topFalt.length ? `<div class="tarjeta" style="margin-top:0"><p>Los que más se repiten. Conviene subirles el mínimo.</p>${barras(r.topFalt, "#D23A30")}</div>` : vacio("Sin faltantes este mes."));
-      h += sec("Mermas", r.costo ? pesos(r.costo) : r.mer.length) + (r.mer.length ? `<div class="tarjeta" style="margin-top:0"><p>Por motivo</p>${barras(r.merMot, "#F4C3A5")}<p style="margin-top:14px">Lo que más se tiró</p>${barras(r.merTop, "#F4C3A5")}</div>` : vacio("Sin mermas este mes."));
+      h += sec("Mermas", r.costo ? pesos(r.costo) : r.mer.length) + (r.mer.length ? `<div class="tarjeta" style="margin-top:0"><p>Por motivo</p>${barras(r.merMot, "#F4C3A5")}<p style="margin-top:16px">Lo que más se tiró</p>${barras(r.merTop, "#F4C3A5")}</div>` : vacio("Sin mermas este mes."));
       h += sec("Controles") + `<div class="lista">${fila("Temperaturas anotadas", `${r.lect} lecturas · ${r.fuera} fuera de rango`)}${fila("Pedidos", `${r.ped} enviados · ${r.pedFalto} llegaron con faltas`)}${fila("Días con actividad", `${r.dias} ${r.dias === 1 ? "día" : "días"}`)}</div>`;
       h += sec("Quién cargó qué") + (r.quien.length ? `<div class="lista">${r.quien.map(([n, q]) => fila(esc(n), [["tareas", "tarea", "tareas"], ["conteos", "conteo", "conteos"], ["faltantes", "faltante", "faltantes"], ["temps", "temperatura", "temperaturas"], ["mermas", "merma", "mermas"], ["pases", "pase", "pases"]].map(([k, u, v]) => q[k] && `${q[k]} ${q[k] === 1 ? u : v}`).filter(Boolean).join(" · "))).join("")}</div>` : vacio("Nadie cargó nada todavía."));
       h += `<div class="dos-btn"><button class="btn" data-act="m:copiar">${P.ICO.copiar}Copiar</button><button class="btn" data-act="m:wa">${P.ICO.wa}WhatsApp</button></div>`;
-      if (P.imprimir) h += `<div class="pad" style="margin-top:10px"><button class="btn oro ancho" data-act="m:pdf">Guardar en PDF</button></div>`;
+      if (P.imprimir) h += `<div class="pad" style="margin-top:8px"><button class="btn oro ancho" data-act="m:pdf">Guardar en PDF</button></div>`;
       return h;
     },
     texto() {

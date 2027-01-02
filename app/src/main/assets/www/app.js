@@ -191,7 +191,7 @@
     if (!g) { g = document.createElement("div"); g.id = "guia"; g.className = "guia"; g.setAttribute("role", "dialog"); $("#app").appendChild(g); }
     const pintar = () => {
       const x = pasos[i], ult = i === pasos.length - 1;
-      g.innerHTML = `<button class="cerrar-g" aria-label="Cerrar">×</button>
+      g.innerHTML = `<button class="cerrar-g" aria-label="Cerrar">${ICO.x}</button>
         <div class="guia-fila"><div class="guia-cara">${CHISPA(64, true)}</div><div class="guia-tx"><b>${esc(x.t)}</b><p>${esc(x.p)}</p></div></div>
         <div class="guia-pie"><span class="puntos">${pasos.length > 1 ? pasos.map((_, k) => `<i class="${k === i ? "on" : ""}"></i>`).join("") : ""}</span>
         <span style="display:flex;gap:8px">${x.b ? `<button class="btn claro" data-g="act">${esc(x.b)}</button>` : ""}<button class="btn osc" data-g="sig">${ult ? "Entendido" : "Siguiente"}</button></span></div>`;
@@ -213,6 +213,7 @@
     flecha: `<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>`,
     buscar: `<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>`,
     wa: `<svg viewBox="0 0 24 24"><path d="M4.5 19.5l1.2-3.6A7.8 7.8 0 1 1 8.4 18.6z"/><path d="M9 9.5c.3 2.4 2.1 4.3 4.6 4.8l1-1.1 1.6.8-.4 1.4c-3.6.2-7-3.1-6.8-6.8L10.4 8l.8 1.6z"/></svg>`,
+    x: `<svg class="x-ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>`,
     lapiz: `<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>`,
     copiar: `<svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/></svg>`,
   };
@@ -264,7 +265,7 @@
       if (!g.items.length) return;
       h += `<div class="sec"><h2>${g.n}</h2><span>${g.items.filter((x) => x.hecha).length}/${g.items.length}</span></div><div class="lista">${g.items.map(filaTarea).join("")}</div>`;
     });
-    if (!ts.length) h += `<p class="vacio" style="margin-top:14px">Todavía no hay tareas. Carga las de cada turno en Más, Tareas fijas, y tus productos con sus mínimos en Conteo.</p>`;
+    if (!ts.length) h += `<p class="vacio" style="margin-top:16px">Todavía no hay tareas. Carga las de cada turno en Más, Tareas fijas, y tus productos con sus mínimos en Conteo.</p>`;
     h += `<button class="mas-tarea" data-act="nueva-tarea">+ Agregar una tarea a este turno</button>`;
     return h;
   }
@@ -358,7 +359,7 @@
         : `<div class="l">○ ${esc(t.n)}${t.motivo ? `<span class="mot">↳ ${esc(t.motivo)}</span>` : ""}</div>`).join("");
     const dej = p.dejadas || [];
     if (dej.length || vivo) h += `<div class="corte"></div><div class="t">PARA EL TURNO QUE ENTRA</div>` + dej.map((t) => vivo
-      ? `<div class="l fila-dej">+ ${esc(t.n)}<button data-act="quitar-dejar" data-id="${esc(t.id)}" aria-label="Quitar">✕</button></div>`
+      ? `<div class="l fila-dej">+ ${esc(t.n)}<button data-act="quitar-dejar" data-id="${esc(t.id)}" aria-label="Quitar">${ICO.x}</button></div>`
       : `<div class="l">+ ${esc(t.n || t)}</div>`).join("") + (vivo ? `<button class="l agregar-comanda" data-act="dejar">+ Agregar a la comanda</button>` : "");
     if (falt.length) h += `<div class="corte"></div><div class="t rojo">FALTANTES</div>${falt.map((f) => `<div class="l rojo">● ${esc(f.n)} · ${esc(f.e)}</div>`).join("")}`;
     if ((p.avisos || []).length) h += `<div class="corte"></div><div class="t">AVISOS</div>${p.avisos.map((n) => `<div class="l">! ${esc(n)}</div>`).join("")}`;
@@ -406,10 +407,10 @@
     const ya = D.pases.find((p) => p.dia === k && p.turno === st.turno);
     let h = cabeza("Pase de turno", `${fechaLarga(k)} · turno ${st.turno}`, "pase") + barraQuien();
     h += `<div class="pase-doc">${ticketPase(registroPase(), true)}</div>`;
-    h += `<div class="sec" style="margin-top:28px"><h2>Nota del pase</h2><span>opcional</span></div>
+    h += `<div class="sec" style="margin-top:32px"><h2>Nota del pase</h2><span>opcional</span></div>
       <div class="pad"><textarea class="campo" id="nota" placeholder="Algo más que contar. Ej.: la freidora 2 tarda en calentar, llegó el pedido del jueves.">${esc(st.nota != null ? st.nota : ya ? ya.nota : "")}</textarea></div>
       <div class="dos-btn"><button class="btn" data-act="copiar">${ICO.copiar}Copiar</button><button class="btn" data-act="whatsapp">${ICO.wa}WhatsApp</button></div>
-      <div class="pad" style="margin-top:10px"><button class="btn oro ancho" data-act="guardar-pase">${ya ? "Actualizar el pase" : "Guardar y dejar el pase"}</button></div>`;
+      <div class="pad" style="margin-top:8px"><button class="btn oro ancho" data-act="guardar-pase">${ya ? "Actualizar el pase" : "Guardar y dejar el pase"}</button></div>`;
     const hist = D.pases.slice().sort((a, b) => b.ts - a.ts).slice(0, 10);
     if (hist.length) h += `<div class="sec"><h2>Pases anteriores</h2></div><div class="lista historial">${hist.map((p) => `
       <button class="tarea" data-act="ver-pase" data-id="${p.id}"><span class="tx"><b>Turno ${p.turno} · ${fechaCorta(p.dia)}</b><small>${esc(p.quien)} · ${hora(p.ts)} · ${p.hechas} de ${p.total} hechas</small></span>${ICO.flecha.replace("<svg", '<svg style="width:18px;height:18px;fill:none;stroke:#877B71;stroke-width:2"')}</button>`).join("")}</div>`;
@@ -419,7 +420,7 @@
   // ---------------- pantalla: Más ----------------
   function vistaMas() {
     let h = cabeza("Más", "Project Mise · tu cocina en orden", "mas");
-    h += `<div class="pad" style="margin-top:12px"><img src="img/logo.webp" alt="Project Mise" style="width:100%;max-width:240px;display:block;margin:0 auto;border-radius:22px"></div>`;
+    h += `<div class="pad" style="margin-top:16px"><img src="img/logo.webp" alt="Project Mise" style="width:100%;max-width:240px;display:block;margin:0 auto;border-radius:22px"></div>`;
     h += `<div class="sec"><h2>Módulos</h2><span>${Object.values(M.MODS).filter((m) => !m.oculto).length}</span></div><div class="modulos">${Object.entries(M.MODS).filter(([, m]) => !m.oculto).map(([k, m]) => `
       <button class="modulo" style="--c:${m.c}" data-act="abrir-mod" data-k="${k}"><span class="ico"><svg viewBox="0 0 24 24">${m.i}</svg></span><b>${m.n}</b><small>${esc(m.resumen())}</small></button>`).join("")}</div>`;
     h += `<div class="sec"><h2>Tu cocina</h2></div><div class="lista">
@@ -439,7 +440,7 @@
   }
   function vistaMod() {
     const m = M.MODS[st.mod];
-    return `<header class="cabeza"><small><button data-act="volver" style="color:#CFA75E;font-weight:800">‹ Más</button></small><h1>${esc(m.n)}</h1>
+    return `<header class="cabeza"><small><button data-act="volver" style="color:#BFB5AA;font-weight:800">‹ Más</button></small><h1>${esc(m.n)}</h1>
       <button class="chispa-btn" data-act="guia" data-k="mod" aria-label="Preguntarle a Chispa">${CHISPA(40)}</button></header>` + barraQuien() + m.render();
   }
   const filaAjuste = (k, n, d) => `<button class="ajuste" data-act="ajuste" data-k="${k}"><span class="tx"><b>${n}</b><small>${esc(d)}</small></span>${ICO.flecha}</button>`;
@@ -529,7 +530,7 @@
         + (n && !ps.some((p) => p.n.toLowerCase() === n) ? `<button data-otro="1" class="${elegido && elegido.otro ? "on" : ""}">Avisar "${esc(q.trim())}"<small>Otro</small></button>` : "");
     };
     abrirHoja(`<h2>¿Qué falta?</h2><p class="bajada">Lo ven todos arriba de su turno hasta que alguien lo repone.</p>
-      <div class="segm" style="margin-bottom:12px"><button data-v="poco">Queda poco</button><button data-v="agotado" class="on">Se acabó</button></div>
+      <div class="segm" style="margin-bottom:16px"><button data-v="poco">Queda poco</button><button data-v="agotado" class="on">Se acabó</button></div>
       <div class="buscar">${ICO.buscar}<input class="campo" id="bq" placeholder="Buscar o escribir el producto" autocomplete="off"></div>
       <div class="elegir" id="el">${pintarLista("")}</div>
       <div class="botones"><button class="btn" data-x="no">Cancelar</button><button class="btn rojo" data-x="si">Avisar</button></div>`, (s) => {
@@ -559,7 +560,7 @@
     const pintar = () => PARTIDAS.filter((x) => x.id !== "general").map((x) => { const n = D.productos.filter((p) => p.partida === x.id).length; return `<div class="ajuste"><span class="pt" style="--c:${x.c};width:10px;height:10px;border-radius:50%;background:${x.c};flex:none"></span><span class="tx"><b>${esc(x.n)}</b><small>${n} ${n === 1 ? "producto" : "productos"}</small></span><button class="mini-btn" style="background:#241F26;color:#F8F4EC" data-ren="${x.id}">Cambiar</button><button class="mini-btn" style="background:transparent;color:#FF8F84" data-del="${x.id}">Quitar</button></div>`; }).join("") || `<div class="ajuste"><span class="tx"><small>No hay partidas</small></span></div>`;
     abrirHoja(`<h2>Partidas</h2><p class="bajada">Agrupan los productos en Conteo, las tareas y la planilla. Crea las que tenga tu cocina.</p>
       <div class="lista" style="margin:0" id="pl">${pintar()}</div>
-      <div style="display:grid;grid-template-columns:1fr auto;gap:10px;margin-top:12px"><input class="campo" id="pnn" placeholder="Ej.: Parrilla, Pastelería" autocomplete="off"><button class="btn oro" data-x="add">Crear</button></div>
+      <div style="display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:16px"><input class="campo" id="pnn" placeholder="Ej.: Parrilla, Pastelería" autocomplete="off"><button class="btn oro" data-x="add">Crear</button></div>
       <div class="botones"><button class="btn oro ancho2" data-x="ok">Listo</button></div>`, (s) => {
       const asegurar = () => { if (!D.partidas) D.partidas = PARTIDAS_BASE.map((x) => ({ ...x })); };
       const enlazar = () => {
@@ -571,7 +572,7 @@
         });
         $$("[data-ren]", s).forEach((b) => b.onclick = () => {
           asegurar(); const x = D.partidas.find((y) => y.id === b.dataset.ren);
-          const fila = b.closest(".ajuste"); fila.innerHTML = `<input class="campo" value="${esc(x.n)}" style="flex:1"><button class="mini-btn" style="background:#CFA75E;color:#0C0B0D">Guardar</button>`;
+          const fila = b.closest(".ajuste"); fila.innerHTML = `<input class="campo" value="${esc(x.n)}" style="flex:1"><button class="mini-btn">Guardar</button>`;
           const inp = $("input", fila); inp.focus();
           $("button", fila).onclick = () => { const v = inp.value.trim(); if (v) x.n = v; armarPartidas(); guardar(); $("#pl", s).innerHTML = pintar(); enlazar(); };
         });
@@ -606,11 +607,11 @@
     const UNI = ["porc.", "u", "kg", "lt", "bandejas"];
     abrirHoja(`<h2>${nuevo ? "Nuevo producto" : esc(p.n)}</h2><p class="bajada">El mínimo es lo que tiene que haber para arrancar el servicio tranquilo.</p>
       <label class="lbl">Nombre</label><input class="campo" id="pn" value="${esc(p.n)}" placeholder="Ej.: Bolognesa" autocomplete="off">
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label class="lbl">Mínimo</label><input class="campo" id="pm" inputmode="numeric" value="${p.min}"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><label class="lbl">Mínimo</label><input class="campo" id="pm" inputmode="numeric" value="${p.min}"></div>
       <div><label class="lbl">Hay ahora</label><input class="campo" id="pa" inputmode="numeric" value="${p.actual}"></div></div>
       <label class="lbl">Unidad</label><div class="opciones">${UNI.map((x) => `<button class="chip${x === u ? " on" : ""}" data-u="${x}">${x}</button>`).join("")}</div>
       <label class="lbl">Partida</label><div class="opciones">${PARTIDAS.filter((x) => x.id !== "general").map((x) => `<button class="chip${x.id === part ? " on" : ""}" data-pp="${x.id}" style="--c:${x.c}"><span class="pt"></span>${esc(x.n)}</button>`).join("")}<button class="chip" data-np="1">+ Nueva</button></div>
-      <input class="campo" id="pnp" placeholder="Nombre de la partida nueva, ej.: Parrilla" autocomplete="off" style="display:none;margin-top:10px">
+      <input class="campo" id="pnp" placeholder="Nombre de la partida nueva, ej.: Parrilla" autocomplete="off" style="display:none;margin-top:8px">
       <div class="botones"><button class="btn" data-x="no">Cancelar</button><button class="btn oro" data-x="si">Guardar</button></div>
       ${nuevo ? "" : `<button class="borrar" data-x="borrar">Quitar este producto</button>`}`, (s) => {
       $("[data-np]", s).onclick = (ev) => { const i = $("#pnp", s); i.style.display = ""; i.focus(); $$("[data-pp]", s).forEach((x) => x.classList.remove("on")); ev.currentTarget.classList.add("on"); part = null; };
@@ -679,7 +680,7 @@
     const pb = borradorPase(), t = datosPase().pendientes.find((y) => y.id === id); if (!t) return;
     abrirHoja(`<h2>¿Por qué no se hizo?</h2><p class="bajada">${esc(t.n)}. El motivo sale en la comanda y en la tarea del turno que entra.</p>
       <div class="opciones">${MOTIVOS.map((m) => `<button class="chip" data-m="${m}">${m}</button>`).join("")}</div>
-      <input class="campo" id="mt" style="margin-top:12px" value="${esc(pb.motivos[id] || "")}" placeholder="Ej.: no hay suficiente carne picada" autocomplete="off">
+      <input class="campo" id="mt" style="margin-top:16px" value="${esc(pb.motivos[id] || "")}" placeholder="Ej.: no hay suficiente carne picada" autocomplete="off">
       <div class="botones"><button class="btn" data-x="no">${pb.motivos[id] ? "Quitar el motivo" : "Cancelar"}</button><button class="btn oro" data-x="si">Guardar</button></div>`, (s) => {
       $$("[data-m]", s).forEach((b) => b.onclick = () => { const i = $("#mt", s); i.value = b.dataset.m + (i.value && !MOTIVOS.includes(i.value) ? ": " + i.value : ""); i.focus(); });
       $('[data-x="no"]', s).onclick = () => { delete pb.motivos[id]; guardar(); cerrarHoja(); refrescar(); };
@@ -719,8 +720,8 @@
       ${e.admin ? "" : `<div class="opciones" style="width:100%;margin-top:8px">${RANGOS.map((r) => `<button class="chip${e.rol === r.id ? " on" : ""}" style="height:32px" data-r="${e.id}" data-rol="${r.id}">${r.id === "admin" ? "Admin" : r.id === "encargado" ? "Encargado" : "Equipo"}</button>`).join("")}<button class="mini-btn" style="background:transparent;color:#FF8F84;margin-left:auto" data-del="${e.id}">Quitar</button></div>`}</div>`).join("");
     abrirHoja(`<h2>Equipo y rangos</h2><p class="bajada">El administrador cambia todo. Los encargados cargan conteos, agregan tareas y dejan el pase. El equipo marca y avisa.</p>
       <div class="lista" style="margin:0" id="eq">${pintar()}</div>
-      <div style="display:grid;grid-template-columns:1fr auto;gap:10px;margin-top:12px"><input class="campo" id="en" placeholder="Nombre" autocomplete="off"><button class="btn oro" data-x="add">Sumar</button></div>
-      <button class="btn ancho" style="margin-top:12px" data-x="ok">Listo</button>`, (s) => {
+      <div style="display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:16px"><input class="campo" id="en" placeholder="Nombre" autocomplete="off"><button class="btn oro" data-x="add">Sumar</button></div>
+      <button class="btn ancho" style="margin-top:16px" data-x="ok">Listo</button>`, (s) => {
       const enlazar = () => {
         $$("[data-e]", s).forEach((b) => b.onclick = () => { D.equipo.find((e) => e.id === b.dataset.e).turno = b.dataset.t; guardar(); $("#eq", s).innerHTML = pintar(); enlazar(); });
         $$("[data-del]", s).forEach((b) => b.onclick = () => { D.equipo = D.equipo.filter((e) => e.id !== b.dataset.del); guardar(); $("#eq", s).innerHTML = pintar(); enlazar(); });
@@ -741,7 +742,7 @@
     abrirHoja(`<h2>Tareas fijas</h2><p class="bajada">Aparecen todos los días en su turno. Así nada depende de que alguien se acuerde.</p>
       <div id="fx">${pintar()}</div>
       <label class="lbl">Nueva tarea fija</label><input class="campo" id="fn" placeholder="Ej.: Revisar fechas de la cámara" autocomplete="off">
-      <div class="opciones" style="margin-top:10px">${["AM", "PM", "ambos"].map((t) => `<button class="chip${t === turno ? " on" : ""}" data-ft="${t}">${t === "ambos" ? "Los dos turnos" : "Turno " + t}</button>`).join("")}</div>
+      <div class="opciones" style="margin-top:8px">${["AM", "PM", "ambos"].map((t) => `<button class="chip${t === turno ? " on" : ""}" data-ft="${t}">${t === "ambos" ? "Los dos turnos" : "Turno " + t}</button>`).join("")}</div>
       <div class="opciones" style="margin-top:8px">${MOMENTOS.map((m) => `<button class="chip${m.id === momento ? " on" : ""}" data-fm="${m.id}">${m.n}</button>`).join("")}</div>
       <div class="botones"><button class="btn" data-x="ok">Listo</button><button class="btn oro" data-x="add">Agregar</button></div>`, (s) => {
       const enlazar = () => {
@@ -784,11 +785,11 @@
 
   function bienvenida() {
     st.fija = true;
-    abrirHoja(`<div style="display:flex;justify-content:center;margin:4px 0 6px">${CHISPA(140, true)}</div>
+    abrirHoja(`<div style="display:flex;justify-content:center;margin:8px 0 8px">${CHISPA(140, true)}</div>
       <h2 style="text-align:center">¡Hola! Soy Chispa</h2><p class="bajada" style="text-align:center">Vamos a dejar Project Mise lista para tu cocina. ¿Cómo te llamas?</p>
       <input class="campo" id="bn" placeholder="Tu nombre" autocomplete="off" style="text-align:center;font-size:18px">
-      <p class="bajada" style="margin-top:10px;text-align:center">Vas a ser el administrador: tú cargas los productos, las tareas y el equipo.</p>
-      <button class="btn oro ancho" style="margin-top:6px" data-x="si">Empezar con mi cocina</button>
+      <p class="bajada" style="margin-top:8px;text-align:center">Vas a ser el administrador: tú cargas los productos, las tareas y el equipo.</p>
+      <button class="btn oro ancho" style="margin-top:8px" data-x="si">Empezar con mi cocina</button>
       <button class="borrar" style="color:#BFB5AA" data-x="ej">Prefiero ver un ejemplo primero</button>`, (s) => {
       const nombre = () => $("#bn", s).value.trim();
       $('[data-x="si"]', s).onclick = () => {
@@ -844,7 +845,7 @@
         const tx = p.texto || [`PASE DE TURNO ${p.turno} · ${fechaLarga(p.dia)}`, `Lo dejó: ${p.quien} · ${hora(p.ts)}`, `Hecho: ${p.hechas} de ${p.total}`,
           p.pendientes.length ? `Pendiente: ${p.pendientes.join(", ")}` : "", p.faltantes.length ? `Faltantes: ${p.faltantes.join(", ")}` : "", p.bajos.length ? `Bajo el mínimo: ${p.bajos.join(", ")}` : "", p.nota ? `Nota: ${p.nota}` : ""].filter(Boolean).join("\n");
         abrirHoja(`<h2>Turno ${p.turno} · ${fechaCorta(p.dia)}</h2><p class="bajada">Lo dejó ${esc(p.quien)} a las ${hora(p.ts)}</p>
-          ${p.hechasL ? `<div class="pase-doc" style="margin:0 0 18px">${ticketPase(p)}</div>` : `<div class="pase-doc" style="margin:0 0 18px;white-space:pre-wrap">${esc(tx.replace(/\*/g, ""))}</div>`}
+          ${p.hechasL ? `<div class="pase-doc" style="margin:0 0 16px">${ticketPase(p)}</div>` : `<div class="pase-doc" style="margin:0 0 16px;white-space:pre-wrap">${esc(tx.replace(/\*/g, ""))}</div>`}
           <div class="botones"><button class="btn" data-x="c">${ICO.copiar}Copiar</button><button class="btn oro" data-x="w">${ICO.wa}WhatsApp</button></div>`, (s) => {
           $('[data-x="c"]', s).onclick = () => copiar(tx); $('[data-x="w"]', s).onclick = () => compartir(tx);
         });
@@ -913,14 +914,14 @@
   function hojaAvisos() {
     st.avisosAbierto = true;
     const nativo = !!A.setAvisos, permiso = A.canNotify ? A.canNotify() : true;
-    const lista = () => D.avisos.slice().sort((a, b) => a.hora.localeCompare(b.hora)).map((a) => `<div class="ajuste"><input type="time" class="campo" style="width:118px;padding:8px 10px;font-family:Mono" data-h="${a.id}" value="${esc(a.hora)}">
+    const lista = () => D.avisos.slice().sort((a, b) => a.hora.localeCompare(b.hora)).map((a) => `<div class="ajuste"><input type="time" class="campo" style="width:118px;padding:8px 8px;font-family:Mono" data-h="${a.id}" value="${esc(a.hora)}">
       <span class="tx"><b>${esc(a.t)}</b><small>${esc((TIPOS.find((x) => x.id === a.tipo) || TIPOS[3]).n)}${a.tipo === "libre" ? "" : " · no avisa si ya está hecho"}</small></span>
       <button class="chip${a.on ? " on" : ""}" style="height:34px" data-on="${a.id}">${a.on ? "Activo" : "Apagado"}</button></div>`).join("");
     abrirHoja(`<h2>Avisos en el teléfono</h2><p class="bajada">Project Mise te avisa a la hora que elijas. Si las temperaturas, el conteo o el pase ya están hechos, no molesta.</p>
-      ${nativo ? (permiso ? "" : `<button class="btn oro ancho" style="margin-bottom:12px" data-x="permiso">Permitir que la app me avise</button>`) : `<p class="aviso-demo" style="margin:0 0 12px">Los avisos llegan en la app instalada en el teléfono. Aquí solo los configuras.</p>`}
+      ${nativo ? (permiso ? "" : `<button class="btn oro ancho" style="margin-bottom:16px" data-x="permiso">Permitir que la app me avise</button>`) : `<p class="aviso-demo" style="margin:0 0 16px">Los avisos llegan en la app instalada en el teléfono. Aquí solo los configuras.</p>`}
       <div class="lista" style="margin:0" id="al">${lista()}</div>
       <label class="lbl">Nuevo aviso</label><input class="campo" id="an" placeholder="Ej.: Revisar la mise en place">
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px"><input type="time" class="campo" id="ah" value="18:00" style="font-family:Mono"><button class="btn" data-x="add">Agregar</button></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px"><input type="time" class="campo" id="ah" value="18:00" style="font-family:Mono"><button class="btn" data-x="add">Agregar</button></div>
       <div class="botones">${nativo ? `<button class="btn" data-x="probar">Probar un aviso</button>` : ""}<button class="btn oro${nativo ? "" : " ancho2"}" data-x="ok">Listo</button></div>`, (s) => {
       const guardarAv = () => { guardar(); if (A.setAvisos) A.setAvisos(JSON.stringify(D.avisos)); };
       const enlazar = () => {
@@ -972,7 +973,7 @@
     abrirHoja(`<h2>Planilla semanal</h2><p class="bajada">Una hoja por partida, de lunes a domingo: abre, entradas y salidas, cierra y ✓ hay o ✗ hacer. Con los productos y mínimos que tienes cargados.</p>
       <div class="opciones"><button class="chip on" data-w="0">Esta semana</button><button class="chip" data-w="1">La próxima</button></div>
       <label class="lbl">Partidas</label><div class="opciones">${PARTIDAS.filter((p) => p.id !== "general").map((p) => `<button class="chip on" data-pp="${p.id}" style="--c:${p.c}"><span class="pt"></span>${p.n}</button>`).join("")}</div>
-      <div class="pase-doc" id="pv" style="margin:16px 0 18px"></div>
+      <div class="pase-doc" id="pv" style="margin:16px 0 16px"></div>
       <div class="botones"><button class="btn" data-x="no">Cerrar</button><button class="btn oro" data-x="si">${A.imprimir ? "Imprimir o PDF" : "Imprimir"}</button></div>`, (s) => {
       pintar(s);
       $$("[data-w]", s).forEach((b) => b.onclick = () => { off = +b.dataset.w; $$("[data-w]", s).forEach((x) => x.classList.toggle("on", x === b)); pintar(s); });
