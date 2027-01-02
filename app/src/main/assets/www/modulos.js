@@ -290,7 +290,9 @@ window.PASE_MODULOS = (P) => {
     hojaArt(a, catId) {
       const p = D().pedidos, nuevo = !a;
       if (!p.cats.length) p.cats.push({ id: uid(), n: "General" });
-      a = a || { n: "", cat: catId || (this.filtro !== "todas" ? this.filtro : p.cats[0].id), u: "kg", dias: [0, 2, 4, 5] };
+      // un artículo nuevo arranca con la categoría, la unidad y los días del último que se creó
+      const ult = p.ultimo && p.cats.some((c) => c.id === p.ultimo.cat) ? p.ultimo : (p.ultimo ? { ...p.ultimo, cat: null } : null);
+      a = a || { n: "", cat: catId || (ult && ult.cat) || (this.filtro !== "todas" ? this.filtro : p.cats[0].id), u: (ult && ult.u) || "kg", dias: ult && ult.dias ? ult.dias.slice() : [0, 2, 4, 5] };
       let cat = a.cat, medio = !!a.medio, uni = a.u; const dias = a.dias.slice();
       P.hoja(`<h2>${nuevo ? "Nuevo artículo" : esc(a.n)}</h2>
         <label class="lbl">Nombre</label><input class="campo" id="an" value="${esc(a.n)}" placeholder="Ej.: Carne picada">
@@ -317,7 +319,7 @@ window.PASE_MODULOS = (P) => {
           if (!uni) return P.toast("Elige la unidad");
           const datos = { n, u: uni, cat, dias, medio };
           if (!medio && p.borrador[a.id] % 1) p.borrador[a.id] = Math.ceil(p.borrador[a.id]);
-          if (nuevo) p.arts.push({ id: uid(), ...datos }); else Object.assign(a, datos);
+          if (nuevo) { p.arts.push({ id: uid(), ...datos }); p.ultimo = { cat, u: uni, dias: dias.slice() }; } else Object.assign(a, datos);
           P.guardar(); P.cerrar(); P.refrescar(); P.toast("Guardado");
         };
         const del = $('[data-x="del"]', s); if (del) del.onclick = () => { p.arts = p.arts.filter((x) => x !== a); delete p.borrador[a.id]; P.guardar(); P.cerrar(); P.refrescar(); };
