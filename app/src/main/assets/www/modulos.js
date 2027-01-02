@@ -105,14 +105,66 @@ window.PASE_MODULOS = (P) => {
       return ok ? `Hoy se pueden pedir ${ok} artículos` : "Hoy no es día de pedido";
     },
     filtro: "todas",
+    admin: false,
+    /** Apartado aparte para el administrador: categorías y artículos, con crear, editar y borrar. */
+    renderAdmin() {
+      const p = D().pedidos;
+      const btn = (act, id, t, rojo) => `<button class="mini-btn" style="background:${rojo ? "transparent" : "#241F26"};color:${rojo ? "#FF8F84" : "#F8F4EC"}" data-act="m:${act}" data-id="${id}">${t}</button>`;
+      let h = `<div class="pad" style="margin-top:12px"><button class="btn ancho" data-act="m:admin-salir">‹ Volver al pedido</button></div>
+        <div class="tarjeta"><h3>Categorías y artículos</h3><p>Crea, edita o borra categorías y artículos. Lo que cambies aquí se ve en el pedido y en el mensaje al proveedor.</p></div>`;
+      h += `<button class="mas-tarea" data-act="m:cat-nueva">+ Nueva categoría</button>`;
+      p.cats.forEach((c) => {
+        const xs = p.arts.filter((a) => a.cat === c.id).sort((a, b) => a.n.localeCompare(b.n));
+        h += `<div class="sec"><h2>${esc(c.n)}</h2><span>${xs.length} ${xs.length === 1 ? "artículo" : "artículos"}</span></div>
+          <div class="pad" style="display:flex;gap:8px;margin-bottom:8px">${btn("cat-editar", c.id, "Editar categoría")}${btn("cat-borrar", c.id, "Borrar categoría", true)}</div>`;
+        h += `<div class="lista">${xs.map((a) => fila(esc(a.n), `${esc(a.u)}${a.medio ? " · admite ½" : ""} · ${a.dias.map((x) => DIAS_C[x]).join(", ") || "sin días"}`,
+          `<div style="display:flex;gap:6px;flex:none">${btn("editar", a.id, "Editar")}${btn("art-borrar", a.id, "Borrar", true)}</div>`)).join("") || `<div class="ajuste"><span class="tx"><small>Sin artículos todavía</small></span></div>`}</div>`;
+        h += `<button class="mas-tarea" data-act="m:art-nuevo" data-id="${c.id}">+ Artículo en ${esc(c.n)}</button>`;
+      });
+      return h;
+    },
+    hojaNombreCat(c) {
+      const p = D().pedidos;
+      P.hoja(`<h2>${c ? "Editar categoría" : "Nueva categoría"}</h2><p class="bajada">Ej.: Charcutería, Fiambres, Pescadería.</p>
+        <input class="campo" id="cn" value="${c ? esc(c.n) : ""}" placeholder="Nombre de la categoría" autocomplete="off">
+        <div class="botones"><button class="btn" data-x="no">Cancelar</button><button class="btn oro" data-x="si">Guardar</button></div>`, (s) => {
+        $('[data-x="no"]', s).onclick = P.cerrar;
+        $('[data-x="si"]', s).onclick = () => {
+          const n = $("#cn", s).value.trim(); if (!n) return P.toast("Escribe el nombre");
+          if (p.cats.some((x) => x !== c && x.n.toLowerCase() === n.toLowerCase())) return P.toast("Ya hay una categoría con ese nombre");
+          if (c) c.n = n; else p.cats.push({ id: uid(), n });
+          P.guardar(); P.cerrar(); P.refrescar(); P.toast(c ? "Categoría editada" : "Categoría creada");
+        };
+        setTimeout(() => $("#cn", s).focus(), 300);
+      });
+    },
+    hojaBorrarCat(c) {
+      const p = D().pedidos, xs = p.arts.filter((a) => a.cat === c.id), otras = p.cats.filter((x) => x !== c);
+      const borrar = (destino) => {
+        if (destino) xs.forEach((a) => { a.cat = destino; });
+        else { p.arts = p.arts.filter((a) => a.cat !== c.id); xs.forEach((a) => { p.borrador[a.id] = undefined; }); p.borrador = JSON.parse(JSON.stringify(p.borrador)); }
+        p.cats = otras; if (this.filtro === c.id) this.filtro = "todas"; P.guardar(); P.cerrar(); P.refrescar(); P.toast("Categoría borrada");
+      };
+      if (!xs.length) { P.hoja(`<h2>Borrar ${esc(c.n)}</h2><p class="bajada">No tiene artículos.</p><div class="botones"><button class="btn" data-x="no">Cancelar</button><button class="btn" data-x="si" style="background:#D23A30;color:#fff">Borrar</button></div>`, (s) => { $('[data-x="no"]', s).onclick = P.cerrar; $('[data-x="si"]', s).onclick = () => borrar(null); }); return; }
+      P.hoja(`<h2>Borrar ${esc(c.n)}</h2><p class="bajada">Tiene ${xs.length} ${xs.length === 1 ? "artículo" : "artículos"}. Elige a qué categoría pasarlos, o bórralos junto con la categoría.</p>
+        ${otras.length ? `<label class="lbl">Pasarlos a</label><div class="opciones">${otras.map((x) => `<button class="chip" data-dest="${x.id}">${esc(x.n)}</button>`).join("")}</div>` : ""}
+        <button class="borrar" data-x="todo">Borrar la categoría y sus artículos</button>
+        <div class="botones"><button class="btn ancho2" data-x="no">Cancelar</button></div>`, (s) => {
+        $('[data-x="no"]', s).onclick = P.cerrar;
+        $$("[data-dest]", s).forEach((b) => b.onclick = () => borrar(b.dataset.dest));
+        $('[data-x="todo"]', s).onclick = () => borrar(null);
+      });
+    },
     render() {
+      if (this.admin && P.puede("admin")) return this.renderAdmin();
       const p = D().pedidos, hoy = hoyDow();
       const dias = [...new Set(p.arts.flatMap((a) => a.dias))].sort();
       let prox = ""; for (let k = 1; k <= 7 && !prox; k++) if (dias.includes((hoy + k) % 7)) prox = DIAS_L[(hoy + k) % 7];
       const nb = Object.keys(p.borrador).length;
-      let h = `<div class="tarjeta"><h3>${p.arts.some((a) => a.dias.includes(hoy)) ? `Hoy, ${DIAS_L[hoy]}, es día de pedido` : `Hoy no se pide${prox ? `. El próximo pedido es el ${prox}` : ""}`}</h3>
+      let h = P.puede("admin") ? `<div class="pad" style="margin-top:12px"><button class="btn ancho" data-act="m:admin">Categorías y artículos</button></div>` : "";
+      h += `<div class="tarjeta"><h3>${p.arts.some((a) => a.dias.includes(hoy)) ? `Hoy, ${DIAS_L[hoy]}, es día de pedido` : `Hoy no se pide${prox ? `. El próximo pedido es el ${prox}` : ""}`}</h3>
         <p>Carga lo que hace falta y mándalo por WhatsApp. Los artículos que no se piden hoy aparecen en gris, pero igual puedes sumarlos.</p></div>`;
-      h += `<div class="fila-chips">${[{ id: "todas", n: "Todas" }, ...p.cats].map((c) => `<button class="chip${this.filtro === c.id ? " on" : ""}" data-act="m:cat" data-id="${c.id}">${esc(c.n)}</button>`).join("")}${P.puede("admin") ? `<button class="chip" data-act="m:cats">+ Categorías</button>` : ""}</div>`;
+      h += `<div class="fila-chips">${[{ id: "todas", n: "Todas" }, ...p.cats].map((c) => `<button class="chip${this.filtro === c.id ? " on" : ""}" data-act="m:cat" data-id="${c.id}">${esc(c.n)}</button>`).join("")}</div>`;
       const lista = p.arts.filter((a) => this.filtro === "todas" || a.cat === this.filtro).sort((a, b) => (b.dias.includes(hoy) - a.dias.includes(hoy)) || a.n.localeCompare(b.n));
       h += sec("Artículos", `${nb} en el pedido`);
       h += lista.length ? `<div class="lista">${lista.map((a) => {
@@ -147,7 +199,18 @@ window.PASE_MODULOS = (P) => {
     accion(a, el) {
       const p = D().pedidos, id = el.dataset.id;
       if (a === "cat") { this.filtro = id; P.refrescar(); }
-      else if (a === "cats") { if (soloAdmin()) this.hojaCats(); }
+      else if (a === "cats" || a === "admin") { if (soloAdmin()) { this.admin = true; P.refrescar(); } }
+      else if (a === "admin-salir") { this.admin = false; P.refrescar(); }
+      else if (a === "cat-nueva") { if (soloAdmin()) this.hojaNombreCat(null); }
+      else if (a === "cat-editar") { if (soloAdmin()) this.hojaNombreCat(p.cats.find((c) => c.id === id)); }
+      else if (a === "cat-borrar") { if (soloAdmin()) this.hojaBorrarCat(p.cats.find((c) => c.id === id)); }
+      else if (a === "art-nuevo") { if (soloAdmin()) this.hojaArt(null, id); }
+      else if (a === "art-borrar") {
+        if (!soloAdmin()) return;
+        const x = p.arts.find((y) => y.id === id), i = p.arts.indexOf(x), v = p.borrador[id];
+        p.arts.splice(i, 1); p.borrador[id] = undefined; p.borrador = JSON.parse(JSON.stringify(p.borrador)); P.guardar(); P.refrescar();
+        P.toast(`Borrado: ${x.n}`, () => { p.arts.splice(i, 0, x); if (v) p.borrador[id] = v; P.guardar(); P.refrescar(); });
+      }
       else if (a === "mas" || a === "menos") { const art = p.arts.find((x) => x.id === id), paso = art && art.medio ? 0.5 : 1; const v = Math.max(0, (p.borrador[id] || 0) + (a === "mas" ? paso : -paso)); if (v) p.borrador[id] = v; else delete p.borrador[id]; P.guardar(); P.refrescar(); }
       else if (a === "nuevo" || a === "editar") { if (soloAdmin()) this.hojaArt(a === "editar" ? p.arts.find((x) => x.id === id) : null); }
       else if (a === "enviar") {
@@ -203,9 +266,10 @@ window.PASE_MODULOS = (P) => {
         $('[data-x="ok"]', s).onclick = () => { P.cerrar(); P.refrescar(); };
       });
     },
-    hojaArt(a) {
+    hojaArt(a, catId) {
       const p = D().pedidos, nuevo = !a;
-      a = a || { n: "", cat: this.filtro !== "todas" ? this.filtro : p.cats[0].id, u: "kg", dias: [0, 2, 4, 5] };
+      if (!p.cats.length) p.cats.push({ id: uid(), n: "General" });
+      a = a || { n: "", cat: catId || (this.filtro !== "todas" ? this.filtro : p.cats[0].id), u: "kg", dias: [0, 2, 4, 5] };
       let cat = a.cat, medio = !!a.medio; const dias = a.dias.slice();
       P.hoja(`<h2>${nuevo ? "Nuevo artículo" : esc(a.n)}</h2>
         <label class="lbl">Nombre</label><input class="campo" id="an" value="${esc(a.n)}" placeholder="Ej.: Carne picada">
