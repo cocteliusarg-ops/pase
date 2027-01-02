@@ -112,7 +112,7 @@ window.PASE_MODULOS = (P) => {
       const nb = Object.keys(p.borrador).length;
       let h = `<div class="tarjeta"><h3>${p.arts.some((a) => a.dias.includes(hoy)) ? `Hoy, ${DIAS_L[hoy]}, es día de pedido` : `Hoy no se pide${prox ? `. El próximo pedido es el ${prox}` : ""}`}</h3>
         <p>Carga lo que hace falta y mándalo por WhatsApp. Los artículos que no se piden hoy aparecen en gris, pero igual puedes sumarlos.</p></div>`;
-      h += `<div class="fila-chips">${[{ id: "todas", n: "Todas" }, ...p.cats].map((c) => `<button class="chip${this.filtro === c.id ? " on" : ""}" data-act="m:cat" data-id="${c.id}">${esc(c.n)}</button>`).join("")}</div>`;
+      h += `<div class="fila-chips">${[{ id: "todas", n: "Todas" }, ...p.cats].map((c) => `<button class="chip${this.filtro === c.id ? " on" : ""}" data-act="m:cat" data-id="${c.id}">${esc(c.n)}</button>`).join("")}${P.puede("admin") ? `<button class="chip" data-act="m:cats">+ Categorías</button>` : ""}</div>`;
       const lista = p.arts.filter((a) => this.filtro === "todas" || a.cat === this.filtro).sort((a, b) => (b.dias.includes(hoy) - a.dias.includes(hoy)) || a.n.localeCompare(b.n));
       h += sec("Artículos", `${nb} en el pedido`);
       h += lista.length ? `<div class="lista">${lista.map((a) => {
@@ -147,6 +147,7 @@ window.PASE_MODULOS = (P) => {
     accion(a, el) {
       const p = D().pedidos, id = el.dataset.id;
       if (a === "cat") { this.filtro = id; P.refrescar(); }
+      else if (a === "cats") { if (soloAdmin()) this.hojaCats(); }
       else if (a === "mas" || a === "menos") { const art = p.arts.find((x) => x.id === id), paso = art && art.medio ? 0.5 : 1; const v = Math.max(0, (p.borrador[id] || 0) + (a === "mas" ? paso : -paso)); if (v) p.borrador[id] = v; else delete p.borrador[id]; P.guardar(); P.refrescar(); }
       else if (a === "nuevo" || a === "editar") { if (soloAdmin()) this.hojaArt(a === "editar" ? p.arts.find((x) => x.id === id) : null); }
       else if (a === "enviar") {
@@ -171,6 +172,37 @@ window.PASE_MODULOS = (P) => {
         });
       }
     },
+    nuevaCat(n) {
+      const p = D().pedidos, ya = p.cats.find((c) => c.n.toLowerCase() === n.toLowerCase()); if (ya) return ya.id;
+      const c = { id: uid(), n }; p.cats.push(c); return c.id;
+    },
+    hojaCats() {
+      const p = D().pedidos;
+      const pintar = () => p.cats.map((c) => { const n = p.arts.filter((a) => a.cat === c.id).length; return `<div class="ajuste"><span class="tx"><b>${esc(c.n)}</b><small>${n} ${n === 1 ? "artículo" : "artículos"}</small></span><button class="mini-btn" style="background:#241F26;color:#F8F4EC" data-ren="${c.id}">Cambiar</button><button class="mini-btn" style="background:transparent;color:#FF8F84" data-del="${c.id}">Quitar</button></div>`; }).join("");
+      P.hoja(`<h2>Categorías de pedido</h2><p class="bajada">Agrupan los artículos y ordenan el mensaje que le llega al proveedor.</p>
+        <div class="lista" style="margin:0" id="cl">${pintar()}</div>
+        <div style="display:grid;grid-template-columns:1fr auto;gap:10px;margin-top:12px"><input class="campo" id="cn" placeholder="Ej.: Pescadería, Bebidas" autocomplete="off"><button class="btn oro" data-x="add">Crear</button></div>
+        <div class="botones"><button class="btn oro ancho2" data-x="ok">Listo</button></div>`, (s) => {
+        const enlazar = () => {
+          $$("[data-del]", s).forEach((b) => b.onclick = () => {
+            if (p.cats.length === 1) return P.toast("Tiene que quedar al menos una categoría");
+            const id = b.dataset.del, resto = p.cats.filter((c) => c.id !== id), movidos = p.arts.filter((a) => a.cat === id);
+            movidos.forEach((a) => { a.cat = resto[0].id; }); p.cats = resto; if (this.filtro === id) this.filtro = "todas";
+            P.guardar(); $("#cl", s).innerHTML = pintar(); enlazar();
+            P.toast(movidos.length ? `Quitada. ${movidos.length} ${movidos.length === 1 ? "artículo pasó" : "artículos pasaron"} a ${resto[0].n}.` : "Categoría quitada");
+          });
+          $$("[data-ren]", s).forEach((b) => b.onclick = () => {
+            const c = p.cats.find((y) => y.id === b.dataset.ren), fila = b.closest(".ajuste");
+            fila.innerHTML = `<input class="campo" value="${esc(c.n)}" style="flex:1"><button class="mini-btn" style="background:#CFA75E;color:#0C0B0D">Guardar</button>`;
+            const inp = $("input", fila); inp.focus();
+            $("button", fila).onclick = () => { const v = inp.value.trim(); if (v) c.n = v; P.guardar(); $("#cl", s).innerHTML = pintar(); enlazar(); };
+          });
+        };
+        enlazar();
+        $('[data-x="add"]', s).onclick = () => { const v = $("#cn", s).value.trim(); if (!v) return P.toast("Escribe el nombre"); this.nuevaCat(v); P.guardar(); $("#cn", s).value = ""; $("#cl", s).innerHTML = pintar(); enlazar(); P.toast("Categoría creada"); };
+        $('[data-x="ok"]', s).onclick = () => { P.cerrar(); P.refrescar(); };
+      });
+    },
     hojaArt(a) {
       const p = D().pedidos, nuevo = !a;
       a = a || { n: "", cat: this.filtro !== "todas" ? this.filtro : p.cats[0].id, u: "kg", dias: [0, 2, 4, 5] };
@@ -178,16 +210,20 @@ window.PASE_MODULOS = (P) => {
       P.hoja(`<h2>${nuevo ? "Nuevo artículo" : esc(a.n)}</h2>
         <label class="lbl">Nombre</label><input class="campo" id="an" value="${esc(a.n)}" placeholder="Ej.: Carne picada">
         <label class="lbl">Unidad de pedido</label><input class="campo" id="au" value="${esc(a.u)}" placeholder="kg, caja, bolsa, bidón">
-        <label class="lbl">Categoría</label><div class="opciones">${p.cats.map((c) => `<button class="chip${c.id === cat ? " on" : ""}" data-c="${c.id}">${esc(c.n)}</button>`).join("")}</div>
+        <label class="lbl">Categoría</label><div class="opciones">${p.cats.map((c) => `<button class="chip${c.id === cat ? " on" : ""}" data-c="${c.id}">${esc(c.n)}</button>`).join("")}<button class="chip" data-nc="1">+ Nueva</button></div>
+        <input class="campo" id="anc" placeholder="Nombre de la categoría nueva, ej.: Pescadería" autocomplete="off" style="display:none;margin-top:10px">
         <label class="lbl">Días en que se puede pedir</label><div class="opciones">${chipsDias(dias, "data-d")}</div>
         <label class="lbl">Medias unidades</label><div class="opciones"><button class="chip${medio ? " on" : ""}" data-medio="1">Se puede pedir media unidad (½)</button></div>
         <div class="botones"><button class="btn" data-x="no">Cancelar</button><button class="btn oro" data-x="si">Guardar</button></div>${nuevo ? "" : `<button class="borrar" data-x="del">Quitar este artículo</button>`}`, (s) => {
-        $$("[data-c]", s).forEach((b) => b.onclick = () => { cat = b.dataset.c; $$("[data-c]", s).forEach((x) => x.classList.toggle("on", x === b)); });
+        $$("[data-c]", s).forEach((b) => b.onclick = () => { cat = b.dataset.c; $$("[data-c]", s).forEach((x) => x.classList.toggle("on", x === b)); $("[data-nc]", s).classList.remove("on"); $("#anc", s).style.display = "none"; $("#anc", s).value = ""; });
+        $("[data-nc]", s).onclick = (ev) => { const i = $("#anc", s); i.style.display = ""; i.focus(); $$("[data-c]", s).forEach((x) => x.classList.remove("on")); ev.currentTarget.classList.add("on"); cat = null; };
         toggleDias(s, "data-d", dias);
         $("[data-medio]", s).onclick = (ev) => { medio = !medio; ev.currentTarget.classList.toggle("on", medio); };
         $('[data-x="no"]', s).onclick = P.cerrar;
         $('[data-x="si"]', s).onclick = () => {
           const n = $("#an", s).value.trim(); if (!n) return P.toast("Ponle un nombre");
+          const nc = $("#anc", s).value.trim();
+          if (nc) cat = this.nuevaCat(nc); else if (!cat) return P.toast("Escribe el nombre de la categoría nueva");
           const datos = { n, u: $("#au", s).value.trim() || "u", cat, dias, medio };
           if (!medio && p.borrador[a.id] % 1) p.borrador[a.id] = Math.ceil(p.borrador[a.id]);
           if (nuevo) p.arts.push({ id: uid(), ...datos }); else Object.assign(a, datos);

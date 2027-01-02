@@ -22,13 +22,23 @@
   const hace = (ts) => { const m = Math.round((Date.now() - ts) / 60e3); if (m < 1) return "recién"; if (m < 60) return `hace ${m} min`; const h = Math.round(m / 60); return h < 24 ? `hace ${h} h` : `hace ${Math.round(h / 24)} días`; };
 
   // ---------------- datos ----------------
-  const PARTIDAS = [
+  const PARTIDAS_BASE = [
     { id: "fria", n: "Plaza fría", c: "#A6DDBE" },
     { id: "cocina", n: "Cocina", c: "#F4C3A5" },
     { id: "pizza", n: "Pizzería", c: "#C8BFEF" },
-    { id: "general", n: "General", c: "#CFA75E" },
   ];
-  const partida = (id) => PARTIDAS.find((p) => p.id === id) || PARTIDAS[3];
+  const GENERAL = { id: "general", n: "General", c: "#CFA75E" };
+  const COLORES = ["#9FD3E6", "#F5A9B8", "#B8E0A0", "#E6B98F", "#A9B8F5", "#F2DDAA", "#D9B3E6", "#8FD9C8"];
+  /** Las partidas de la cocina: las que armó el administrador (o las de base) y General al final. Se arma en el mismo arreglo para que todos lo vean. */
+  const PARTIDAS = [];
+  function armarPartidas() { PARTIDAS.length = 0; PARTIDAS.push(...((D && D.partidas) || PARTIDAS_BASE), GENERAL); }
+  const partida = (id) => PARTIDAS.find((p) => p.id === id) || GENERAL;
+  /** Crea una partida nueva y devuelve su id. */
+  function nuevaPartida(n) {
+    if (!D.partidas) D.partidas = PARTIDAS_BASE.map((x) => ({ ...x }));
+    const ya = D.partidas.find((x) => x.n.toLowerCase() === n.toLowerCase()); if (ya) return ya.id;
+    const x = { id: uid(), n, c: COLORES[D.partidas.length % COLORES.length] }; D.partidas.push(x); armarPartidas(); return x.id;
+  }
   const MOMENTOS = [{ id: "apertura", n: "Apertura" }, { id: "servicio", n: "Durante el turno" }, { id: "cierre", n: "Cierre" }];
 
   function ejemplo() {
@@ -304,7 +314,7 @@
     const cambios = Object.keys(st.borrador).length;
     let h = cabeza("Conteo", `${fechaLarga(hoyK())} · turno ${st.turno}`, "conteo") + barraQuien();
     h += `<div class="fila-chips">${[{ id: "todas", n: "Todas", c: "#F8F4EC" }, ...PARTIDAS.filter((p) => p.id !== "general")].map((p) =>
-      `<button class="chip${st.filtro === p.id ? " on" : ""}" data-act="filtro" data-id="${p.id}" style="--c:${p.c}"><span class="pt"></span>${esc(p.n)}</button>`).join("")}</div>`;
+      `<button class="chip${st.filtro === p.id ? " on" : ""}" data-act="filtro" data-id="${p.id}" style="--c:${p.c}"><span class="pt"></span>${esc(p.n)}</button>`).join("")}${puede("admin") ? `<button class="chip" data-act="partidas">+ Partidas</button>` : ""}</div>`;
     const bajos = D.productos.filter((p) => p.actual < p.min).length;
     h += `<div class="sec"><h2>Producciones propias</h2><span>${bajos} bajo mínimo</span></div>`;
     if (!lista.length) h += `<p class="vacio">No hay productos en esta partida. Agrégalos abajo.</p>`;
@@ -435,6 +445,7 @@
 
   // ---------------- render ----------------
   function render() {
+    armarPartidas();
     const s = $("#screen");
     s.innerHTML = { turno: vistaTurno, conteo: vistaConteo, pase: vistaPase, mas: vistaMas, mod: vistaMod }[st.tab]();
     $$(".tab").forEach((t) => t.classList.toggle("on", t.dataset.tab === (st.tab === "mod" ? "mas" : st.tab)));
@@ -543,6 +554,33 @@
     });
   }
 
+  function hojaPartidas() {
+    const pintar = () => PARTIDAS.filter((x) => x.id !== "general").map((x) => { const n = D.productos.filter((p) => p.partida === x.id).length; return `<div class="ajuste"><span class="pt" style="--c:${x.c};width:10px;height:10px;border-radius:50%;background:${x.c};flex:none"></span><span class="tx"><b>${esc(x.n)}</b><small>${n} ${n === 1 ? "producto" : "productos"}</small></span><button class="mini-btn" style="background:#241F26;color:#F8F4EC" data-ren="${x.id}">Cambiar</button><button class="mini-btn" style="background:transparent;color:#FF8F84" data-del="${x.id}">Quitar</button></div>`; }).join("") || `<div class="ajuste"><span class="tx"><small>No hay partidas</small></span></div>`;
+    abrirHoja(`<h2>Partidas</h2><p class="bajada">Agrupan los productos en Conteo, las tareas y la planilla. Crea las que tenga tu cocina.</p>
+      <div class="lista" style="margin:0" id="pl">${pintar()}</div>
+      <div style="display:grid;grid-template-columns:1fr auto;gap:10px;margin-top:12px"><input class="campo" id="pnn" placeholder="Ej.: Parrilla, Pastelería" autocomplete="off"><button class="btn oro" data-x="add">Crear</button></div>
+      <div class="botones"><button class="btn oro ancho2" data-x="ok">Listo</button></div>`, (s) => {
+      const asegurar = () => { if (!D.partidas) D.partidas = PARTIDAS_BASE.map((x) => ({ ...x })); };
+      const enlazar = () => {
+        $$("[data-del]", s).forEach((b) => b.onclick = () => {
+          asegurar(); const id = b.dataset.del, x = D.partidas.find((y) => y.id === id), movidos = D.productos.filter((p) => p.partida === id);
+          D.partidas = D.partidas.filter((y) => y.id !== id); movidos.forEach((p) => { p.partida = "general"; });
+          if (st.filtro === id) st.filtro = "todas"; armarPartidas(); guardar(); $("#pl", s).innerHTML = pintar(); enlazar();
+          toast(movidos.length ? `Quitada. ${movidos.length} ${movidos.length === 1 ? "producto pasó" : "productos pasaron"} a General.` : "Partida quitada");
+        });
+        $$("[data-ren]", s).forEach((b) => b.onclick = () => {
+          asegurar(); const x = D.partidas.find((y) => y.id === b.dataset.ren);
+          const fila = b.closest(".ajuste"); fila.innerHTML = `<input class="campo" value="${esc(x.n)}" style="flex:1"><button class="mini-btn" style="background:#CFA75E;color:#0C0B0D">Guardar</button>`;
+          const inp = $("input", fila); inp.focus();
+          $("button", fila).onclick = () => { const v = inp.value.trim(); if (v) x.n = v; armarPartidas(); guardar(); $("#pl", s).innerHTML = pintar(); enlazar(); };
+        });
+      };
+      enlazar();
+      $('[data-x="add"]', s).onclick = () => { const v = $("#pnn", s).value.trim(); if (!v) { toast("Escribe el nombre"); return; } nuevaPartida(v); guardar(); $("#pnn", s).value = ""; $("#pl", s).innerHTML = pintar(); enlazar(); toast("Partida creada"); };
+      $('[data-x="ok"]', s).onclick = () => { cerrarHoja(); refrescar(); };
+    });
+  }
+
   function hojaTarea() {
     let part = "general";
     abrirHoja(`<h2>Nueva tarea · turno ${st.turno}</h2><p class="bajada">Queda solo para hoy. Las de todos los días van en Más, Tareas fijas.</p>
@@ -570,14 +608,18 @@
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label class="lbl">Mínimo</label><input class="campo" id="pm" inputmode="numeric" value="${p.min}"></div>
       <div><label class="lbl">Hay ahora</label><input class="campo" id="pa" inputmode="numeric" value="${p.actual}"></div></div>
       <label class="lbl">Unidad</label><div class="opciones">${UNI.map((x) => `<button class="chip${x === u ? " on" : ""}" data-u="${x}">${x}</button>`).join("")}</div>
-      <label class="lbl">Partida</label><div class="opciones">${PARTIDAS.filter((x) => x.id !== "general").map((x) => `<button class="chip${x.id === part ? " on" : ""}" data-pp="${x.id}" style="--c:${x.c}"><span class="pt"></span>${x.n}</button>`).join("")}</div>
+      <label class="lbl">Partida</label><div class="opciones">${PARTIDAS.filter((x) => x.id !== "general").map((x) => `<button class="chip${x.id === part ? " on" : ""}" data-pp="${x.id}" style="--c:${x.c}"><span class="pt"></span>${esc(x.n)}</button>`).join("")}<button class="chip" data-np="1">+ Nueva</button></div>
+      <input class="campo" id="pnp" placeholder="Nombre de la partida nueva, ej.: Parrilla" autocomplete="off" style="display:none;margin-top:10px">
       <div class="botones"><button class="btn" data-x="no">Cancelar</button><button class="btn oro" data-x="si">Guardar</button></div>
       ${nuevo ? "" : `<button class="borrar" data-x="borrar">Quitar este producto</button>`}`, (s) => {
+      $("[data-np]", s).onclick = (ev) => { const i = $("#pnp", s); i.style.display = ""; i.focus(); $$("[data-pp]", s).forEach((x) => x.classList.remove("on")); ev.currentTarget.classList.add("on"); part = null; };
       $$("[data-u]", s).forEach((b) => b.onclick = () => { u = b.dataset.u; $$("[data-u]", s).forEach((x) => x.classList.toggle("on", x === b)); });
       $$("[data-pp]", s).forEach((b) => b.onclick = () => { part = b.dataset.pp; $$("[data-pp]", s).forEach((x) => x.classList.toggle("on", x === b)); });
       $('[data-x="no"]', s).onclick = cerrarHoja;
       $('[data-x="si"]', s).onclick = () => {
         const n = $("#pn", s).value.trim(); if (!n) { toast("Ponle un nombre"); return; }
+        const np = $("#pnp", s).value.trim();
+        if (np) part = nuevaPartida(np); else if (!part) { toast("Escribe el nombre de la partida nueva"); return; }
         const min = Math.max(0, parseInt($("#pm", s).value, 10) || 0), actual = Math.max(0, parseInt($("#pa", s).value, 10) || 0);
         if (nuevo) D.productos.push({ id: uid(), n, partida: part, min, actual, u, cuenta: { quien: D.quien, ts: Date.now() } });
         else { const cambio = actual !== p.actual; Object.assign(p, { n, partida: part, min, actual, u }); if (cambio) p.cuenta = { quien: D.quien, ts: Date.now() }; delete st.borrador[p.id]; }
@@ -782,6 +824,7 @@
       case "leido": dia(hoyK()).leido = { quien: D.quien, ts: Date.now() }; { const f = D.fijas.find((x) => x.leer); if (f) dia(hoyK()).hechas[f.id] = { quien: D.quien, ts: Date.now(), turno: st.turno }; } guardar(); refrescar(); break;
       case "nueva-tarea": if (puede("encargado")) hojaTarea(); else toast("Las tareas las agregan el administrador y los encargados"); break;
       case "filtro": st.filtro = id; refrescar(); break;
+      case "partidas": if (soloAdmin()) hojaPartidas(); break;
       case "menos": case "mas": {
         const p = D.productos.find((x) => x.id === id); const v = st.borrador[id] != null ? st.borrador[id] : p.actual;
         setBorrador(p, Math.max(0, v + (act === "mas" ? 1 : -1))); vib(6); break;
